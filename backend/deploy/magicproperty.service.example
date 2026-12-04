@@ -1,0 +1,14 @@
+# /etc/systemd/system/magicproperty.service
+[Unit]
+Description=Magic Property API (gunicorn)
+After=network.target
+
+[Service]
+User=magic
+WorkingDirectory=/srv/magic_property
+EnvironmentFile=/srv/magic_property/.env
+ExecStart=/srv/magic_property/venv/bin/gunicorn config.wsgi:application -c gunicorn.conf.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

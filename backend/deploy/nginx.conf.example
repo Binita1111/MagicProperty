@@ -1,0 +1,27 @@
+# /etc/nginx/sites-available/magicproperty   (replace api.example.com and paths)
+server {
+    listen 80;
+    server_name api.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name api.example.com;
+    ssl_certificate     /etc/letsencrypt/live/api.example.com/fullchain.pem;   # from certbot
+    ssl_certificate_key /etc/letsencrypt/live/api.example.com/privkey.pem;
+
+    client_max_body_size 12M;   # a little above the 10 MB document limit
+
+    location /static/ { alias /srv/magic_property/staticfiles/; }
+    location /media/  { alias /srv/magic_property/media/; }     # public property images only
+    # NOTE: do NOT add a location for private_media. Private documents are served only by the Django API.
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /notifications
+
+# Replace with your real domain before launch
+Sitemap: http://localhost:5173/sitemap.xml
