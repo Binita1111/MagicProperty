@@ -44,13 +44,17 @@ class PropertyViewSet(viewsets.ModelViewSet):
         return qs.filter(public)
 
     def perform_create(self, serializer):
-        serializer.save(seller=self.request.user)  # seller comes from the token, not the request body
+        # Publish valid listings immediately. The seller identity always comes from
+        # the authenticated request, and status is read-only in the serializer.
+        serializer.save(seller=self.request.user, status=Property.Status.APPROVED)
 
     def perform_update(self, serializer):
-        # Edits by a seller go back to moderation so approved text can't be swapped out unseen.
+        # Valid seller edits remain visible instead of returning to the approval queue.
+        # Admin updates preserve the existing status unless changed by an admin action.
         extra = {}
         if not self.request.user.is_platform_admin:
-            extra["status"] = Property.Status.PENDING
+            extra["status"] = Property.Status.APPROVED
+            extra["rejection_reason"] = ""
         serializer.save(**extra)
 
     def perform_destroy(self, instance):
@@ -81,9 +85,14 @@ class PropertyViewSet(viewsets.ModelViewSet):
         self.check_object_permissions(request, prop)
         s = SellerStatusSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        if prop.status in (Property.Status.PENDING, Property.Status.REJECTED) and \
-                s.validated_data["status"] != "inactive" and not request.user.is_platform_admin:
-            raise PermissionDenied("Only approved listings can be marked sold.")
+        requested_status = s.validated_data["status"]
+        if not request.user.is_platform_admin:
+            if prop.status == Property.Status.REJECTED:
+                raise PermissionDenied("Rejected listings cannot be reactivated. Please contact support.")
+            if requested_status == Property.Status.APPROVED and prop.status != Property.Status.INACTIVE:
+                raise PermissionDenied("Only inactive listings can be reactivated.")
+            if requested_status == Property.Status.SOLD and prop.status != Property.Status.APPROVED:
+                raise PermissionDenied("Only published listings can be marked sold.")
         prop.status = s.validated_data["status"]
         prop.save(update_fields=["status"])
         return Response(PropertySerializer(prop, context={"request": request}).data)

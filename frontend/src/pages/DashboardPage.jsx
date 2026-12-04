@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import * as api from "../lib/api";
@@ -38,7 +39,7 @@ function Listings() {
         <section aria-label="My properties" className="space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-extrabold">My properties</h2>
             <button className="btn btn-primary" onClick={() => openCreate("property")}>＋ Add property</button></div>
-          <Async state={props} empty={<Empty icon="🏠" title="No properties yet">Add your first listing — an administrator approves it before buyers see it.</Empty>}>
+          <Async state={props} empty={<Empty icon="🏠" title="No properties yet">Add your first listing — once the required details are valid, buyers can see it right away.</Empty>}>
             {(xs) => (
               <ul className="space-y-3">
                 {xs.map((p) => (
@@ -51,7 +52,7 @@ function Listings() {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {p.status === "approved" && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "sold"), "Marked sold")}>Mark sold</button>}
                       {(p.status === "approved" || p.status === "pending") && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "inactive"), "Deactivated")}>Deactivate</button>}
-                      {p.status === "inactive" && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "pending"), "Resubmitted for approval")}>Resubmit</button>}
+                      {p.status === "inactive" && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "approved"), "Property published again")}>Resubmit</button>}
                     </div>
                   </Row>
                 ))}
@@ -198,7 +199,13 @@ function Saved() {
   const state = useAsync(api.getFavorites, []);
   return (
     <Async state={state} empty={<Empty icon="☆" title="Nothing saved yet">Tap “Save” on a property to keep it here.</Empty>}>
-      {(xs) => <div className="space-y-4">{xs.map((p) => <FeedCard key={p.id} card={{ ...p, liked: true }} />)}</div>}
+      {(xs) => (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {xs.map((p) => (
+            <FeedCard key={p.id} card={{ ...p, liked: true }} />
+          ))}
+        </div>
+      )}
     </Async>
   );
 }

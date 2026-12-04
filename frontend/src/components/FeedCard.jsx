@@ -81,11 +81,11 @@ function PropertyFacts({ card }) {
   }
 
   return facts.length > 0 ? (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="mt-2 flex flex-wrap gap-1.5">
       {facts.map((fact) => (
         <span
           key={fact}
-          className="rounded-full bg-[#f0f1f0] px-3 py-1.5 text-xs font-medium text-[#69736d]"
+          className="rounded-full bg-[#f0f1f0] px-2.5 py-1 text-[11px] font-medium text-[#69736d]"
         >
           {fact}
         </span>
@@ -98,17 +98,17 @@ function CardInformation({ card }) {
   if (card.type === "property") {
     return (
       <>
-        <p className="text-sm font-semibold text-[#17618a]">
+        <p className="text-xs font-semibold text-[#17618a]">
           {categoryName(card)}
         </p>
 
-        <h2 className="mt-2 line-clamp-2 text-lg font-bold leading-snug text-[#505653]">
+        <h2 className="mt-1.5 line-clamp-2 text-base font-bold leading-snug text-[#505653]">
           {card.title}
         </h2>
 
         {locationLabel(card) && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-[#74818c]">
-            <span className="shrink-0 text-base" aria-hidden="true">⌖</span>
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-[#74818c]">
+            <span className="shrink-0 text-sm" aria-hidden="true">⌖</span>
             <span className="line-clamp-1">{locationLabel(card)}</span>
           </p>
         )}
@@ -116,8 +116,8 @@ function CardInformation({ card }) {
         <PropertyFacts card={card} />
 
         {card.features?.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {card.features.slice(0, 3).map((feature) => (
+          <div className="mt-2 flex flex-wrap gap-1">
+            {card.features.slice(0, 2).map((feature) => (
               <Chip key={feature}>{feature}</Chip>
             ))}
           </div>
@@ -129,66 +129,64 @@ function CardInformation({ card }) {
   if (card.type === "service") {
     return (
       <>
-        <p className="text-sm font-semibold text-[#17618a]">
+        <p className="text-xs font-semibold text-[#17618a]">
           {categoryName(card)}
         </p>
 
-        <h2 className="mt-2 line-clamp-2 text-lg font-bold leading-snug text-[#505653]">
+        <h2 className="mt-1.5 line-clamp-2 text-base font-bold leading-snug text-[#505653]">
           {card.title}
         </h2>
 
         {locationLabel(card) && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-[#74818c]">
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-[#74818c]">
             <span aria-hidden="true">⌖</span>
             <span className="line-clamp-1">{locationLabel(card)}</span>
           </p>
         )}
 
-        <p className="mt-3 text-sm font-semibold text-[#315c3b]">
+        <p className="mt-2 text-sm font-semibold text-[#315c3b]">
           {priceLabel(card)}
         </p>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {card.provider?.verified && (
-            <span className="rounded-full bg-[#eaf3e9] px-3 py-1.5 text-xs font-medium text-[#315c3b]">
-              Verified provider
-            </span>
-          )}
-        </div>
+        {card.provider?.verified && (
+          <span className="mt-2 inline-flex rounded-full bg-[#eaf3e9] px-2.5 py-1 text-[11px] font-medium text-[#315c3b]">
+            Verified provider
+          </span>
+        )}
       </>
     );
   }
 
   return (
     <>
-      <p className="text-sm font-semibold text-[#17618a]">
+      <p className="text-xs font-semibold text-[#17618a]">
         {categoryName(card)}
       </p>
 
-      <h2 className="mt-2 line-clamp-2 text-lg font-bold leading-snug text-[#505653]">
+      <h2 className="mt-1.5 line-clamp-2 text-base font-bold leading-snug text-[#505653]">
         {card.title}
       </h2>
 
       {locationLabel(card) && (
-        <p className="mt-3 flex items-center gap-2 text-sm text-[#74818c]">
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-[#74818c]">
           <span aria-hidden="true">⌖</span>
           <span className="line-clamp-1">{locationLabel(card)}</span>
         </p>
       )}
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[#74818c]">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-[#74818c]">
         <Stars value={card.rating_avg} />
         <span className="font-semibold text-[#505653]">
           {card.rating_avg || "New"}
         </span>
         {card.rating_count > 0 && <span>({card.rating_count})</span>}
         {card.experience_yrs != null && (
-          <span>· {card.experience_yrs} years experience</span>
+          <span>· {card.experience_yrs} years</span>
         )}
       </div>
 
       {card.is_verified && (
-        <span className="mt-3 inline-flex rounded-full bg-[#eaf3e9] px-3 py-1.5 text-xs font-medium text-[#315c3b]">
+        <span className="mt-2 inline-flex rounded-full bg-[#eaf3e9] px-2.5 py-1 text-[11px] font-medium text-[#315c3b]">
           Verified professional
         </span>
       )}
@@ -466,10 +464,10 @@ export default function FeedCard({ card, detailed = false }) {
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#e4e9e5] bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-      {/* Listing image */}
+      {/* Square listing image */}
       <Link
         to={href}
-        className="relative block aspect-[1.48/1] overflow-hidden bg-[#edf2ed]"
+        className="relative block aspect-square w-full overflow-hidden bg-[#edf2ed]"
         aria-label={`View ${card.title}`}
       >
         {card.image_url ? (
@@ -480,41 +478,43 @@ export default function FeedCard({ card, detailed = false }) {
             className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]"
           />
         ) : (
-          <Placeholder
-            type={card.type}
-            caption={placeholderCaption(card)}
-          />
+          <div className="h-full w-full [&>div]:h-full">
+            <Placeholder
+              type={card.type}
+              caption={placeholderCaption(card)}
+            />
+          </div>
         )}
 
         {priceLabel(card) && (
-          <span className="absolute bottom-3 left-3 max-w-[85%] truncate rounded-full bg-[#d9f0ff] px-4 py-2 text-sm font-semibold text-[#17618a] shadow-sm">
+          <span className="absolute bottom-3 left-3 max-w-[85%] truncate rounded-full bg-[#d9f0ff] px-3 py-1.5 text-xs font-semibold text-[#17618a] shadow-sm">
             {priceLabel(card)}
           </span>
         )}
 
         {card.status && (
-          <span className="absolute right-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold capitalize text-[#315c3b] shadow-sm">
+          <span className="absolute right-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold capitalize text-[#315c3b] shadow-sm">
             {titleCase(card.status)}
           </span>
         )}
       </Link>
 
-      {/* Listing information */}
-      <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
+      {/* Compact listing information */}
+      <div className="flex flex-1 flex-col px-3 pb-3 pt-3">
         <CardInformation card={card} />
 
-        <div className="mt-auto pt-5">
-          <div className="mb-4 border-t border-[#e3e7e4]" />
+        <div className="mt-auto pt-3">
+          <div className="mb-3 border-t border-[#e3e7e4]" />
 
-          <div className="flex min-w-0 items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar name={publisher} type={card.type} />
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Avatar name={publisher} type={card.type} size={34} />
 
               <div className="min-w-0">
-                <p className="text-[10px] uppercase tracking-wider text-[#8b9690]">
+                <p className="text-[9px] uppercase tracking-wider text-[#8b9690]">
                   {card.type === "professional" ? "Professional" : "Listed by"}
                 </p>
-                <p className="truncate text-sm font-semibold text-[#244d68]">
+                <p className="truncate text-xs font-semibold text-[#244d68]">
                   {publisher}
                 </p>
               </div>
@@ -522,13 +522,13 @@ export default function FeedCard({ card, detailed = false }) {
 
             <Link
               to={href}
-              className="shrink-0 text-sm font-semibold text-[#1595df] transition hover:text-[#0874b4]"
+              className="shrink-0 text-xs font-semibold text-[#1595df] transition hover:text-[#0874b4]"
             >
-              View Details
+              Details
             </Link>
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-[#edf0ed] pt-2">
+          <div className="mt-2 flex items-center justify-between border-t border-[#edf0ed] pt-2">
             {card.type === "property" ? (
               <button
                 type="button"

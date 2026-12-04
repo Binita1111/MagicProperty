@@ -11,36 +11,35 @@ export default function AtAGlance({ totals }) {
     >
       <h2
         id="glance"
-        className="text-xs font-extrabold uppercase tracking-[0.12em] text-muted"
+        className="text-xs font-bold uppercase tracking-[0.12em] text-muted"
       >
         At a glance
       </h2>
 
-      <ul className="mt-2 divide-y divide-line">
+      <ul className="mt-3 space-y-1">
         {FEED_TYPES.map((type) => (
           <li key={type}>
             <Link
               to={`/${type}`}
-              className="flex items-center justify-between gap-2 py-2 text-sm text-ink transition hover:text-brand"
+              className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm text-ink transition hover:bg-brand-50 hover:text-brand"
             >
-              <span className="min-w-0 truncate">
-                <span aria-hidden="true" className="mr-1.5">
+              <span className="flex min-w-0 items-center gap-2">
+                <span aria-hidden="true">
                   {TYPE_META[type].emoji}
                 </span>
-                {TYPE_META[type].plural}
+
+                <span className="truncate">
+                  {TYPE_META[type].plural}
+                </span>
               </span>
 
-              <span className="text-sm font-bold tabular-nums">
+              <span className="font-semibold tabular-nums">
                 {totals?.[type] ?? "–"}
               </span>
             </Link>
           </li>
         ))}
       </ul>
-
-      <p className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-xs leading-5 text-brand">
-        Explore properties, services and professionals in one place.
-      </p>
     </aside>
   );
 }

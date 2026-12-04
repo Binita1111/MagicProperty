@@ -55,7 +55,7 @@ export default function UIProvider({ children }) {
           onCreated={(card, note) => {
             setVersion((v) => v + 1);
             setCreateType(null);
-            toast(note || (card.status === "pending" ? `${card.code} submitted — visible after admin approval` : `${card.code} posted`));
+            toast(note || `${card.code} published successfully`);
           }}
         />
       )}

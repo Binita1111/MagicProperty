@@ -1,5 +1,5 @@
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import {
   Navigate,
   Route,
@@ -32,10 +32,12 @@ import NotFound from "./pages/NotFound";
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hash) {
       requestAnimationFrame(() => {
-        const target = document.getElementById(hash.slice(1));
+        const target = document.getElementById(
+          decodeURIComponent(hash.slice(1)),
+        );
 
         target?.scrollIntoView({
           behavior: "smooth",
@@ -100,19 +102,15 @@ function AppRoutes() {
       <Header />
 
       <Routes>
-        {/* Homepage with the embedded marketplace */}
         <Route path="/" element={<LandingPage />} />
 
-        {/* Old Explore URL redirects to the homepage marketplace */}
         <Route
           path="/explore"
           element={<Navigate to="/#explore" replace />}
         />
 
-        {/* Asset growth remains a separate page */}
         <Route path="/grow" element={<GrowAssetsPage />} />
 
-        {/* Authentication */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/signup" element={<RegisterPage />} />
@@ -127,9 +125,9 @@ function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Protected pages */}
+        {/* Dashboard and its sections */}
         <Route
-          path="/dashboard"
+          path="/dashboard/:tab?"
           element={
             <ProtectedRoute>
               <DashboardPage />
@@ -146,10 +144,10 @@ function AppRoutes() {
           }
         />
 
-        {/* Individual listing detail pages */}
+        {/* Property, service and professional details */}
         <Route path="/:type/:code" element={<DetailPage />} />
 
-        {/* Existing standalone category URLs remain available */}
+        {/* Listing feeds */}
         <Route path="/:type" element={<FeedPage />} />
 
         <Route path="*" element={<NotFound />} />
