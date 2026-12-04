@@ -979,3 +979,32 @@ export const createInterestRegistration = (data) =>
     json: clean(data),
     auth: false,
   });
+
+// ------------------------------------------------------------------ chatbot
+
+/** Get all conversations belonging to the logged-in user. */
+export const getConversations = () =>
+  collect("/chatbot/conversations/");
+
+/** Get one conversation with its saved messages. */
+export const getConversation = (id) =>
+  http(`/chatbot/conversations/${id}/`);
+
+/** Create a new conversation. */
+export const createConversation = () =>
+  http("/chatbot/conversations/", {
+    method: "POST",
+  });
+
+/** Send a message and receive the assistant's reply. */
+export const sendChatMessage = (id, content) =>
+  http(`/chatbot/conversations/${id}/messages/`, {
+    method: "POST",
+    json: { content },
+  });
+
+/** Delete a conversation. */
+export const deleteConversation = (id) =>
+  http(`/chatbot/conversations/${id}/`, {
+    method: "DELETE",
+  });

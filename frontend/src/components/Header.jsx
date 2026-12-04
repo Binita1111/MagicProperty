@@ -142,6 +142,15 @@ export default function Header() {
                   {item.label}
                 </Link>
               ))}
+
+              {user && (
+                <Link
+                  to="/chatbot"
+                  className="whitespace-nowrap rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+                >
+                  Chat with AI
+                </Link>
+              )}
             </nav>
           </div>
         )}

@@ -12,6 +12,8 @@ import Footer from "./components/Footer";
 import AuthProvider, { useAuth } from "./components/AuthProvider";
 import UIProvider from "./components/UIProvider";
 
+import ChatbotPage from "./pages/ChatbotPage";
+
 import {
   LoginPage,
   RegisterPage,
@@ -134,7 +136,14 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-
+        <Route
+          path="/chatbot"
+          element={
+            <ProtectedRoute>
+              <ChatbotPage />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/notifications"
           element={
