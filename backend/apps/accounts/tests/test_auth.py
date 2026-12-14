@@ -1,3 +1,4 @@
+import re
 from django.core import mail
 from rest_framework.test import APIClient
 
@@ -91,8 +92,9 @@ class AuthTests(BaseAPITest):
         self.assertEqual(c.post("/api/auth/password/reset/", {"email": "ghost@x.com"}, format="json").status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
         body = mail.outbox[0].body
-        uid = body.split("uid=")[1].split("&")[0]
-        token = body.split("token=")[1].strip()
+        uid, token = re.search(r"uid=([^&\s]+)&token=([^\s]+)", body).groups()
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn(f"uid={uid}&amp;token={token}", html, "the HTML version must carry the same working link")
         r = c.post("/api/auth/password/reset/confirm/", {"uid": uid, "token": token, "new_password": "Fresh-Pass-4471"}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertTrue(User.objects.get(email="buyer@x.com").check_password("Fresh-Pass-4471"))
@@ -114,3 +116,36 @@ class AdminTests(BaseAPITest):
         r = c.patch(f"/api/admin/users/{self.buyer.id}/", {"is_active": False}, format="json")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(c.delete(f"/api/admin/users/{self.buyer.id}/").status_code, 405)
+
+
+class PasswordResetEmailFailureTests(BaseAPITest):
+    def test_smtp_failure_does_not_break_or_reveal_account(self):
+        """If the mail server is down, the response must be identical to the normal one (no 500)."""
+        from unittest.mock import patch
+
+        c = APIClient()
+        with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("smtp down")):
+            with self.assertLogs("apps.notifications.emails", level="ERROR"):
+                existing = c.post("/api/auth/password/reset/", {"email": "buyer@x.com"}, format="json")
+            ghost = c.post("/api/auth/password/reset/", {"email": "ghost@x.com"}, format="json")
+        self.assertEqual(existing.status_code, 200)
+        self.assertEqual(ghost.status_code, 200)
+        self.assertEqual(existing.data, ghost.data)
+
+
+class EmailSettingsTests(BaseAPITest):
+    def test_console_backend_by_default_and_smtp_when_host_set(self):
+        import importlib
+        import os
+        from unittest.mock import patch
+
+        from config import settings as s
+
+        with patch.dict(os.environ, {"EMAIL_HOST": ""}):
+            importlib.reload(s)
+            self.assertTrue(s.EMAIL_BACKEND.endswith("console.EmailBackend"))
+        with patch.dict(os.environ, {"EMAIL_HOST": "smtp.example.com", "EMAIL_PORT": "465", "EMAIL_USE_SSL": "True", "EMAIL_USE_TLS": "False"}):
+            importlib.reload(s)
+            self.assertTrue(s.EMAIL_BACKEND.endswith("smtp.EmailBackend"))
+            self.assertEqual((s.EMAIL_HOST, s.EMAIL_PORT, s.EMAIL_USE_SSL, s.EMAIL_USE_TLS), ("smtp.example.com", 465, True, False))
+        importlib.reload(s)

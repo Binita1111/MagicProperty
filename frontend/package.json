@@ -7,7 +7,9 @@
     "dev": "vite",
     "sitemap": "node scripts/sitemap.mjs",
     "build": "npm run sitemap && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:api": "node tests/run-api.mjs",
+    "test:e2e": "node tests/e2e-browser.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

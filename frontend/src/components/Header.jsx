@@ -59,6 +59,14 @@ export default function Header() {
         ),
     },
     {
+      label: "Toolkit",
+      path: "/tools",
+      active: [
+        "/tools", "/recommendations", "/assistant", "/documents",
+        "/estimator", "/projects", "/payments",
+      ].some((path) => location.pathname === path || location.pathname.startsWith(path + "/")),
+    },
+    {
       label: "Grow Your Assets",
       path: "/grow",
       active: location.pathname === "/grow",
@@ -142,15 +150,6 @@ export default function Header() {
                   {item.label}
                 </Link>
               ))}
-
-              {user && (
-                <Link
-                  to="/chatbot"
-                  className="whitespace-nowrap rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white transition hover:opacity-90"
-                >
-                  Chat with AI
-                </Link>
-              )}
             </nav>
           </div>
         )}
@@ -185,7 +184,7 @@ export default function Header() {
                 to="/notifications"
                 aria-label="Notifications"
                 title="Notifications"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-brand transition hover:bg-cream"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-brand transition hover:bg-canvas"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -208,7 +207,7 @@ export default function Header() {
                 <button
                   type="button"
                   onClick={() => setAccountOpen((open) => !open)}
-                  className="flex items-center gap-2 rounded-full border border-line p-1.5 pr-3 transition hover:bg-cream"
+                  className="flex items-center gap-2 rounded-full border border-line p-1.5 pr-3 transition hover:bg-canvas"
                   aria-label="Open account menu"
                   aria-expanded={accountOpen}
                 >
@@ -259,15 +258,22 @@ export default function Header() {
                     <Link
                       to="/dashboard"
                       onClick={() => setAccountOpen(false)}
-                      className="block rounded-lg px-3 py-2.5 text-sm hover:bg-cream"
+                      className="block rounded-lg px-3 py-2.5 text-sm hover:bg-canvas"
                     >
                       Dashboard
                     </Link>
 
                     <Link
+                      to="/tools"
+                      onClick={() => setAccountOpen(false)}
+                      className="block rounded-lg px-3 py-2.5 text-sm hover:bg-canvas"
+                    >
+                      Toolkit
+                    </Link>
+                    <Link
                       to="/notifications"
                       onClick={() => setAccountOpen(false)}
-                      className="block rounded-lg px-3 py-2.5 text-sm hover:bg-cream"
+                      className="block rounded-lg px-3 py-2.5 text-sm hover:bg-canvas"
                     >
                       Notifications
                     </Link>

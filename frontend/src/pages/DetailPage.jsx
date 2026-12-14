@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../components/AuthProvider";
@@ -12,101 +11,44 @@ import NotFound from "./NotFound";
 
 function describe(c) {
   switch (c.type) {
-    case "property":
-      return `${c.title} — ${c.property_type} in ${c.location_label}${c.price ? `, ${money(c.price)}` : ""}.`;
-    case "service":
-      return `${c.title}: ${c.description || c.category}. ${c.price != null ? `From ${money(c.price, c.currency)}.` : ""}`.trim();
-    default:
-      return `${c.title}, ${c.profession} with ${c.experience_yrs} years experience.${c.skills.length ? ` Skills: ${c.skills.join(", ")}.` : ""}`;
+    case "property": return `${c.title} — ${c.property_type} in ${c.location_label}${c.price ? `, ${money(c.price)}` : ""}.`;
+    case "service": return `${c.title}: ${c.description || c.category}. ${c.price != null ? `From ${money(c.price, c.currency)}.` : ""}`.trim();
+    default: return `${c.title}, ${c.profession} with ${c.experience_yrs} years experience.${c.skills.length ? ` Skills: ${c.skills.join(", ")}.` : ""}`;
   }
 }
 
 function jsonLd(c) {
   const url = `${SITE_URL}${detailHref(c.type, c.id)}`;
-
   switch (c.type) {
     case "property":
       return {
-        "@context": "https://schema.org",
-        "@type": "RealEstateListing",
-        name: c.title,
-        url,
-        description: describe(c),
+        "@context": "https://schema.org", "@type": "RealEstateListing", name: c.title, url, description: describe(c),
         datePosted: c.created_at,
-        ...(c.price ? {
-          offers: {
-            "@type": "Offer",
-            price: c.price,
-            priceCurrency: "NPR"
-          }
-        } : {}),
-        contentLocation: {
-          "@type": "Place",
-          name: c.location_label,
-          ...(c.latitude != null ? {
-            geo: {
-              "@type": "GeoCoordinates",
-              latitude: c.latitude,
-              longitude: c.longitude
-            }
-          } : {})
-        }
+        ...(c.price ? { offers: { "@type": "Offer", price: c.price, priceCurrency: "NPR" } } : {}),
+        contentLocation: { "@type": "Place", name: c.location_label,
+          ...(c.latitude != null ? { geo: { "@type": "GeoCoordinates", latitude: c.latitude, longitude: c.longitude } } : {}) },
       };
-
     case "service":
       return {
-        "@context": "https://schema.org",
-        "@type": "Service",
-        name: c.title,
-        url,
-        description: c.description,
-        category: c.category,
-        areaServed: "Kathmandu Valley",
-        ...(c.price != null ? {
-          offers: {
-            "@type": "Offer",
-            price: c.price,
-            priceCurrency: c.currency
-          }
-        } : {})
+        "@context": "https://schema.org", "@type": "Service", name: c.title, url, description: c.description, category: c.category,
+        areaServed: "Kathmandu Valley", ...(c.price != null ? { offers: { "@type": "Offer", price: c.price, priceCurrency: c.currency } } : {}),
       };
-
     default:
       return {
-        "@context": "https://schema.org",
-        "@type": "Person",
-        name: c.title,
-        jobTitle: c.profession,
-        url,
-        knowsAbout: c.skills,
-        ...(c.rating_count ? {
-          aggregateRating: {
-            "@type": "AggregateRating",
-            ratingValue: c.rating_avg,
-            reviewCount: c.rating_count
-          }
-        } : {})
+        "@context": "https://schema.org", "@type": "Person", name: c.title, jobTitle: c.profession, url, knowsAbout: c.skills,
+        ...(c.rating_count ? { aggregateRating: { "@type": "AggregateRating", ratingValue: c.rating_avg, reviewCount: c.rating_count } } : {}),
       };
   }
 }
 
 export default function DetailPage() {
-  // FIX: The route parameter is named "code" in App.jsx.
-  const { type, code } = useParams();
-
+  const { type, id: code } = useParams();
   if (!isFeedType(type)) return <NotFound />;
-
   return <DetailView key={`${type}/${code}`} type={type} code={code} />;
 }
 
 function DetailView({ type, code }) {
-  const [state, setState] = useState({
-    loading: true,
-    card: null,
-    more: [],
-    error: null
-  });
-
+  const [state, setState] = useState({ loading: true, card: null, more: [], error: null });
   const meta = TYPE_META[type];
   const { user } = useAuth();
   const c = state.card;
@@ -118,144 +60,65 @@ function DetailView({ type, code }) {
           description: describe(c),
           path: detailHref(c.type, c.id),
           image: c.image_url,
-          robots: c.type === "property" && c.status !== "approved"
-            ? "noindex, nofollow"
-            : undefined,
+          // unapproved listings are only visible to their owner — keep them out of Google
+          robots: c.type === "property" && c.status !== "approved" ? "noindex, nofollow" : undefined,
           jsonLd: [
             jsonLd(c),
             {
-              "@context": "https://schema.org",
-              "@type": "BreadcrumbList",
+              "@context": "https://schema.org", "@type": "BreadcrumbList",
               itemListElement: [
-                {
-                  "@type": "ListItem",
-                  position: 1,
-                  name: "Home",
-                  item: SITE_URL
-                },
-                {
-                  "@type": "ListItem",
-                  position: 2,
-                  name: meta.plural,
-                  item: `${SITE_URL}/${c.type}`
-                },
-                {
-                  "@type": "ListItem",
-                  position: 3,
-                  name: c.title
-                }
-              ]
-            }
-          ].filter(Boolean)
+                { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+                { "@type": "ListItem", position: 2, name: meta.plural, item: `${SITE_URL}/${c.type}` },
+                { "@type": "ListItem", position: 3, name: c.title },
+              ],
+            },
+          ].filter(Boolean),
         }
-      : {
-          title: state.loading ? meta.plural : "Not found",
-          path: `/${type}/${code}`,
-          robots: state.loading ? undefined : "noindex"
-        }
+      : { title: state.loading ? meta.plural : "Not found", path: `/${type}/${code}`, robots: state.loading ? undefined : "noindex" },
   );
 
   useEffect(() => {
     let alive = true;
-
-    Promise.all([
-      getItem(type, code),
-      getFeed({ type, page: 1 })
-    ])
+    Promise.all([getItem(type, code), getFeed({ type, page: 1 })])
       .then(([card, feed]) => {
         if (!alive) return;
-
-        const more = feed.results
-          .filter((x) => x.id !== card?.id)
-          .slice(0, 4);
-
-        setState({
-          loading: false,
-          card,
-          more,
-          error: null
-        });
+        const more = feed.results.filter((x) => x.id !== card?.id).slice(0, 4);
+        setState({ loading: false, card, more, error: null });
       })
-      .catch((e) => {
-        if (alive) {
-          setState({
-            loading: false,
-            card: null,
-            more: [],
-            error: e.message || "Could not load this listing."
-          });
-        }
-      });
-
-    return () => {
-      alive = false;
-    };
+      .catch((e) => alive && setState({ loading: false, card: null, more: [], error: e.message || "Could not load this listing." }));
+    return () => { alive = false; };
   }, [type, code]);
 
-  if (!state.loading && !c && !state.error) {
-    return <NotFound />;
-  }
+  if (!state.loading && !c && !state.error) return <NotFound />;
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_300px]">
       <main className="min-w-0 space-y-4">
         <nav aria-label="Breadcrumb" className="text-sm text-muted">
           <ol className="flex flex-wrap items-center gap-1.5">
-            <li>
-              <Link to="/" className="hover:text-brand">Home</Link>
-            </li>
+            <li><Link to="/" className="hover:text-brand">Home</Link></li>
             <li aria-hidden="true">›</li>
-            <li>
-              <Link to={`/${type}`} className="hover:text-brand">
-                {meta.plural}
-              </Link>
-            </li>
+            <li><Link to={`/${type}`} className="hover:text-brand">{meta.plural}</Link></li>
             <li aria-hidden="true">›</li>
-            <li className="font-mono font-semibold text-ink">
-              {c?.code ?? `#${code}`}
-            </li>
+            <li className="font-mono font-semibold text-ink">{c?.code ?? `#${code}`}</li>
           </ol>
         </nav>
 
-        {state.error && (
-          <p role="alert" className="card p-6 text-center text-sm text-red-700">
-            {state.error}
-          </p>
-        )}
-
-        {state.loading ? (
-          <SkeletonCard />
-        ) : (
-          c && <FeedCard card={c} detailed />
-        )}
+        {state.error && <p role="alert" className="card p-6 text-center text-sm text-red-700">{state.error}</p>}
+        {state.loading ? <SkeletonCard /> : c && <FeedCard card={c} detailed />}
 
         {c && <Actions c={c} user={user} />}
       </main>
 
       <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        <h2 className="px-1 text-sm font-extrabold uppercase tracking-wider text-muted">
-          More {meta.plural.toLowerCase()}
-        </h2>
-
+        <h2 className="px-1 text-sm font-extrabold uppercase tracking-wider text-muted">More {meta.plural.toLowerCase()}</h2>
         {state.more.map((m) => (
-          <Link
-            key={m.id}
-            to={detailHref(m.type, m.id)}
-            className="card block p-3 hover:border-brand"
-          >
+          <Link key={m.id} to={detailHref(m.type, m.id)} className="card block p-3 hover:border-brand">
             <p className="truncate text-sm font-bold">{m.title}</p>
-            <p className="text-xs text-muted">
-              <span className="font-mono">{m.code}</span> · {m.status}
-            </p>
+            <p className="text-xs text-muted"><span className="font-mono">{m.code}</span> · {m.status}</p>
           </Link>
         ))}
-
-        <Link
-          to={`/${type}`}
-          className="block px-1 text-sm font-semibold text-brand hover:underline"
-        >
-          See all {meta.plural.toLowerCase()} →
-        </Link>
+        <Link to={`/${type}`} className="block px-1 text-sm font-semibold text-brand hover:underline">See all {meta.plural.toLowerCase()} →</Link>
       </aside>
     </div>
   );
@@ -264,100 +127,47 @@ function DetailView({ type, code }) {
 function Actions({ c, user }) {
   if (c.type === "property") {
     const mine = user?.id === c.owner.id;
-
     return (
       <>
         <section className="card space-y-3 p-5">
           <h2 className="font-extrabold">Interested?</h2>
-
           {mine ? (
-            <p className="text-sm text-muted">
-              This is your listing. Manage it and reply to inquiries from your{" "}
-              <Link to="/dashboard" className="font-semibold text-brand hover:underline">
-                dashboard
-              </Link>.
-            </p>
+            <p className="text-sm text-muted">This is your listing. Manage it and reply to inquiries from your <Link to="/dashboard" className="font-semibold text-brand hover:underline">dashboard</Link>.</p>
           ) : c.status !== "approved" ? (
-            <p className="text-sm text-muted">
-              This property is not open for inquiries right now.
-            </p>
-          ) : (
-            <InquiryForm property={c} />
-          )}
+            <p className="text-sm text-muted">This property is not open for inquiries right now.</p>
+          ) : <InquiryForm property={c} />}
         </section>
-
-        {c.status === "approved" && (
-          <Reviews target={{ property: c.id }} ownerId={c.owner.id} />
-        )}
+        {c.status === "approved" && <Reviews target={{ property: c.id }} ownerId={c.owner.id} />}
       </>
     );
   }
-
   if (c.type === "service") {
     const mine = user?.id === c.provider.user;
-
     return (
       <section className="card space-y-3 p-5">
         <h2 className="font-extrabold">Request this service</h2>
-
-        {mine ? (
-          <p className="text-sm text-muted">
-            This is your service. Requests appear in your{" "}
-            <Link to="/dashboard/requests" className="font-semibold text-brand hover:underline">
-              dashboard
-            </Link>.
-          </p>
-        ) : c.status !== "active" ? (
-          <p className="text-sm text-muted">
-            This service is currently unavailable.
-          </p>
-        ) : (
-          <ServiceRequestForm service={c} />
-        )}
+        {mine ? <p className="text-sm text-muted">This is your service. Requests appear in your <Link to="/dashboard/requests" className="font-semibold text-brand hover:underline">dashboard</Link>.</p>
+          : c.status !== "active" ? <p className="text-sm text-muted">This service is currently unavailable.</p>
+          : <ServiceRequestForm service={c} />}
       </section>
     );
   }
-
   return (
     <>
       <section className="card p-5">
         <h2 className="font-extrabold">Services offered</h2>
-
-        {c.listings.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No services listed yet.</p>
-        ) : (
+        {c.listings.length === 0 ? <p className="mt-2 text-sm text-muted">No services listed yet.</p> : (
           <ul className="mt-2 divide-y divide-line">
-            {c.listings
-              .filter((l) => l.status === "active")
-              .map((l) => (
-                <li
-                  key={l.id}
-                  className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                >
-                  <span>
-                    <Link
-                      to={detailHref("service", l.id)}
-                      className="font-semibold hover:text-brand"
-                    >
-                      {l.title}
-                    </Link>
-                    <span className="text-muted">
-                      {" "}· {l.price != null ? `from ${money(l.price)}` : "price on request"}
-                    </span>
-                  </span>
-
-                  <Link
-                    to={detailHref("service", l.id)}
-                    className="btn btn-ghost !py-1"
-                  >
-                    Request →
-                  </Link>
-                </li>
-              ))}
+            {c.listings.filter((l) => l.status === "active").map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span><Link to={detailHref("service", l.id)} className="font-semibold hover:text-brand">{l.title}</Link>
+                  <span className="text-muted"> · {l.price != null ? `from ${money(l.price)}` : "price on request"}</span></span>
+                <Link to={detailHref("service", l.id)} className="btn btn-ghost !py-1">Request →</Link>
+              </li>
+            ))}
           </ul>
         )}
       </section>
-
       <Reviews target={{ provider: c.id }} ownerId={c.user} />
     </>
   );

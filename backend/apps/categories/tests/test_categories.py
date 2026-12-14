@@ -20,3 +20,13 @@ class CategoryTests(BaseAPITest):
         n = Category.objects.count()
         call_command("seed_categories", verbosity=0)
         self.assertEqual(Category.objects.count(), n)
+
+
+class CategoryInUseTests(BaseAPITest):
+    def test_category_used_by_a_property_cannot_be_deleted(self):
+        from apps.properties.models import Property
+
+        Property.objects.create(seller=self.seller, category=self.house, title="P", price=1, district="K", municipality="M")
+        r = self.client_for(self.admin).delete(f"/api/categories/{self.house.pk}/")
+        self.assertEqual(r.status_code, 409)
+        self.assertTrue(Category.objects.filter(pk=self.house.pk).exists())

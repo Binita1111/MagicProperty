@@ -6,18 +6,19 @@
 const opts = (xs) => xs.map(([value, label]) => ({ value, label }));
 const catOpts = (cats, ...kinds) => cats.filter((c) => kinds.includes(c.kind)).map((c) => ({ value: String(c.id), label: c.name }));
 
-export const DISTRICT_SUGGESTIONS = ["Kathmandu", "Lalitpur", "Bhaktapur", "Kavrepalanchok", "Nuwakot", "Dhading", "Makwanpur", "Pokhara (Kaski)", "Chitwan"];
+/** Offline fallback only. The real list (77 districts) comes from the backend via useLocations(). Names are districts, not cities. */
+export const DISTRICT_SUGGESTIONS = ["Kathmandu", "Lalitpur", "Bhaktapur", "Kavrepalanchok", "Nuwakot", "Dhading", "Makwanpur", "Kaski", "Chitwan"];
 const AREA_UNITS = opts([["aana", "Aana"], ["ropani", "Ropani"], ["sqft", "Sq. ft"], ["bigha", "Bigha"], ["kattha", "Kattha"], ["dhur", "Dhur"]]);
 
 /** @param cats categories from getCategories() */
-export function createFields(type, cats = []) {
+export function createFields(type, cats = [], districts = DISTRICT_SUGGESTIONS) {
   switch (type) {
     case "property":
       return [
         { name: "title", label: "Title", kind: "text", required: true, placeholder: "e.g. Sunrise House Imadol" },
         { name: "category", label: "Property type", kind: "select", required: true, options: catOpts(cats, "property_type"), half: true },
         { name: "price", label: "Price (NPR)", kind: "number", required: true, min: 0, step: 1000, half: true },
-        { name: "district", label: "District", kind: "text", required: true, list: DISTRICT_SUGGESTIONS, placeholder: "Lalitpur", half: true },
+        { name: "district", label: "District", kind: "text", required: true, list: districts, placeholder: "Lalitpur", half: true },
         { name: "municipality", label: "Area / municipality", kind: "text", required: true, placeholder: "e.g. Imadol", half: true },
         { name: "ward", label: "Ward no.", kind: "number", min: 1, max: 35, half: true },
         { name: "address", label: "Street / landmark", kind: "text", half: true },
@@ -45,7 +46,7 @@ export function createFields(type, cats = []) {
         { name: "display_name", label: "Display name", kind: "text", required: true, placeholder: "e.g. Sita Shrestha" },
         { name: "category", label: "Profession", kind: "select", required: true, options: catOpts(cats, "provider_type"), half: true },
         { name: "experience_years", label: "Experience (years)", kind: "number", required: true, min: 0, max: 60, half: true },
-        { name: "district", label: "Service district", kind: "text", list: DISTRICT_SUGGESTIONS, half: true },
+        { name: "district", label: "Service district", kind: "text", list: districts, half: true },
         { name: "municipality", label: "Area / municipality", kind: "text", half: true },
         { name: "qualifications", label: "Qualifications", kind: "textarea", placeholder: "Degrees, licences, certifications" },
         { name: "bio", label: "About you", kind: "textarea" },

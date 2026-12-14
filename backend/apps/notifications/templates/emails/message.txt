@@ -1,0 +1,14 @@
+{% autoescape off %}{{ greeting }}
+
+{{ heading }}
+{% for p in paragraphs %}
+{{ p }}
+{% endfor %}{% if button %}
+{{ button.0 }}: {{ button.1 }}
+{% endif %}{% if note %}
+{{ note }}
+{% endif %}
+--
+{{ site_name }}
+{% if essential %}You are receiving this because it concerns the security of your account.{% else %}You can turn off notification emails in your account settings: {{ settings_url }}{% endif %}
+{% endautoescape %}

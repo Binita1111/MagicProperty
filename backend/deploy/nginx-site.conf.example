@@ -1,0 +1,57 @@
+# /etc/nginx/sites-available/magicproperty        ONE domain for the website AND the API (recommended: no CORS needed)
+# Replace example.com and the paths. Get the certificate with:  sudo certbot --nginx -d example.com -d www.example.com
+limit_req_zone $binary_remote_addr zone=mp_api:10m rate=20r/s;
+
+server {
+    listen 80;
+    server_name example.com www.example.com;
+    return 301 https://example.com$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name example.com;
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 12M;                       # a little above the 10 MB document limit
+    gzip on;  gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # ---- security headers (the Django API sets its own too; these cover the static website) ----
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # Content-Security-Policy: scripts only from this site (blocks injected scripts, the main XSS defence for a SPA that keeps tokens in localStorage).
+    #  - form-action lists eSewa because the checkout is a form POST to eSewa; remove the hosts you do not use. Add your Khalti host only if you embed it.
+    #  - fonts.googleapis.com / fonts.gstatic.com: the Google Fonts used by the design. img-src allows https because listing photos may come from /media or a CDN.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; form-action 'self' https://rc-epay.esewa.com.np https://epay.esewa.com.np; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
+
+    root /srv/magic_property/frontend/dist;          # output of `npm run build`
+
+    location /assets/ { expires 1y; add_header Cache-Control "public, immutable"; try_files $uri =404; }   # hashed filenames
+    location /static/ { alias /srv/magic_property/backend/staticfiles/; }                                    # Django admin assets
+    location /media/  { alias /srv/magic_property/backend/media/; }                                          # PUBLIC property images only
+    # NOTE: never add a location for private_media. Private documents are served only by the authenticated API.
+
+    location /api/ {
+        limit_req zone=mp_api burst=40 nodelay;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;   # with TRUSTED_PROXY_COUNT=1 Django trusts only the address nginx appends
+        proxy_read_timeout 60s;
+    }
+    location /admin/ {                                                    # change ADMIN_URL in .env and this path together; restrict by IP if you can
+        # allow 203.0.113.10; deny all;
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location / { try_files $uri $uri/ /index.html; add_header Cache-Control "no-cache"; }   # single-page-app fallback
+}

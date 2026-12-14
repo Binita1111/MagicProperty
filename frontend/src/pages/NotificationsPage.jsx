@@ -12,6 +12,10 @@ function target(n) {
     case "provider": return `/professional/${n.related_id}`;
     case "inquiry": return "/dashboard/inquiries";
     case "service_request": return "/dashboard/requests";
+    case "document": return "/documents";
+    case "moderation": return "/dashboard/moderation"; // administrator alerts: new/edited listings, new professionals
+    case "project": return `/projects/${n.related_id}`;
+    case "payment": return "/payments";
     default: return null;
   }
 }

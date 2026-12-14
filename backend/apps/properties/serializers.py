@@ -19,7 +19,20 @@ class PropertyImageSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Only JPG, PNG or WEBP images are allowed.")
         if f.size > settings.MAX_IMAGE_SIZE_MB * 1024 * 1024:
             raise serializers.ValidationError(f"Image must be under {settings.MAX_IMAGE_SIZE_MB} MB.")
-        return f  # Django's ImageField also verifies the file is a real image via Pillow
+        # A small file can still decode to gigabytes (decompression bomb): cap the pixel count and allow only real photo formats.
+        from PIL import Image, UnidentifiedImageError
+        try:
+            with Image.open(f) as img:
+                fmt, (w, h) = img.format, img.size
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError) as exc:
+            raise serializers.ValidationError("This file is not a valid image.") from exc
+        finally:
+            f.seek(0)
+        if fmt not in ("JPEG", "PNG", "WEBP"):
+            raise serializers.ValidationError("Only JPG, PNG or WEBP images are allowed.")
+        if w * h > settings.MAX_IMAGE_PIXELS:
+            raise serializers.ValidationError(f"Image is too large ({w}x{h}). Please resize it to under {settings.MAX_IMAGE_PIXELS // 1_000_000} megapixels.")
+        return f
 
 
 class PropertySerializer(serializers.ModelSerializer):
@@ -69,7 +82,7 @@ class PropertySerializer(serializers.ModelSerializer):
 
 
 class SellerStatusSerializer(serializers.Serializer):
-    status = serializers.ChoiceField(choices=["sold", "inactive", "approved"])
+    status = serializers.ChoiceField(choices=["sold", "inactive", "pending"])
 
 
 class RejectSerializer(serializers.Serializer):

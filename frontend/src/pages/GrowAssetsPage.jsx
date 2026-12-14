@@ -52,9 +52,7 @@ export default function GrowAssetsPage() {
     <main className="mp-grow-page">
       {/* Hero */}
       <section className="mp-grow-hero">
-        <span className="mp-eyebrow">
-          BEYOND BUYING AND SELLING
-        </span>
+        <span className="mp-eyebrow">BEYOND BUYING AND SELLING</span>
 
         <h1>
           Don't just own property.
@@ -69,19 +67,18 @@ export default function GrowAssetsPage() {
         </p>
 
         <div className="mp-grow-actions">
-          <Link
-            className="mp-button mp-button-green mp-grow-primary"
-            to="/roadmap"
-          >
+          <Link className="mp-button mp-button-green" to="/roadmap">
             Explore our roadmap <span>↗</span>
           </Link>
 
-          {/* <Link
-            className="mp-grow-secondary"
-            to="/#explore"
-          >
+          <Link className="mp-grow-secondary" to="/#explore">
             Explore the marketplace →
-          </Link> */}
+          </Link>
+        </div>
+
+        <div className="mp-grow-highlight">
+          <span>THE JOURNEY</span>
+          <strong>Learn → Plan → Acquire → Manage → Grow</strong>
         </div>
       </section>
 
@@ -106,13 +103,8 @@ export default function GrowAssetsPage() {
 
         <div className="mp-grow-steps">
           {steps.map((step) => (
-            <article
-              key={step.number}
-              className="mp-grow-step"
-            >
-              <span className="mp-step-number">
-                {step.number}
-              </span>
+            <article key={step.number} className="mp-grow-step">
+              <span className="mp-step-number">{step.number}</span>
 
               <div>
                 <h3>{step.title}</h3>
@@ -128,7 +120,7 @@ export default function GrowAssetsPage() {
 
       {/* Roadmap */}
       <section className="mp-grow-roadmap">
-        {/* <div>
+        <div>
           <span className="mp-eyebrow mp-eyebrow-dark">
             WHAT COMES NEXT
           </span>
@@ -146,20 +138,15 @@ export default function GrowAssetsPage() {
           </p>
         </div>
 
-        <Link
-          className="mp-button mp-button-green"
-          to="/roadmap"
-        >
+        <Link className="mp-button mp-button-green" to="/roadmap">
           View the roadmap <span>↗</span>
-        </Link> */}
+        </Link>
       </section>
 
       {/* Community */}
       <section className="mp-grow-callout">
         <div>
-          <span className="mp-eyebrow">
-            GROW TOGETHER
-          </span>
+          <span className="mp-eyebrow">GROW TOGETHER</span>
 
           <h2>
             Better opportunities begin with the right community.

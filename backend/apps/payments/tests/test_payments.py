@@ -171,3 +171,20 @@ class PaymentTests(BaseAPITest):
         p = self.pay().data["payment"]
         call_command("simulate_sandbox_payment", p["reference"], verbosity=0)
         self.assertEqual(Payment.objects.get().status, "succeeded")
+
+
+@override_settings(PAYMENT_MODE="sandbox", PAYMENT_PROVIDER="sandbox", PAYMENT_WEBHOOK_SECRET=SECRET)
+class ProtectedDeleteTests(BaseAPITest):
+    """Deleting something still in use must be a polite 409, never a 500."""
+
+    def test_product_with_payments_cannot_be_deleted(self):
+        product = PaymentProduct.objects.create(code="p1", name="P1", purpose="other", amount=Decimal("10.00"))
+        self.client_for(self.seller).post("/api/payments/", {"product": "p1"}, format="json")
+        r = self.client_for(self.admin).delete(f"/api/payments/products/{product.pk}/")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("Deactivate", r.data["detail"])
+        self.assertTrue(PaymentProduct.objects.filter(pk=product.pk).exists())
+
+    def test_unused_product_can_be_deleted(self):
+        product = PaymentProduct.objects.create(code="p2", name="P2", purpose="other", amount=Decimal("10.00"))
+        self.assertEqual(self.client_for(self.admin).delete(f"/api/payments/products/{product.pk}/").status_code, 204)

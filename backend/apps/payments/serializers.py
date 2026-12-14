@@ -18,7 +18,7 @@ class PaymentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Payment
-        fields = ["id", "reference", "product_code", "product_name", "purpose", "amount", "currency", "provider",
+        fields = ["id", "reference", "product_code", "product_name", "purpose", "amount", "currency", "provider", "transaction_id",
                   "status", "failure_reason", "related_type", "related_id", "created_at", "completed_at"]
         read_only_fields = fields
 
@@ -27,7 +27,14 @@ class CreatePaymentSerializer(serializers.Serializer):
     product = serializers.SlugRelatedField(slug_field="code", queryset=PaymentProduct.objects.filter(is_active=True))
     related_type = serializers.ChoiceField(choices=["property", "provider"], required=False)
     related_id = serializers.IntegerField(required=False, min_value=1)
+    provider = serializers.CharField(required=False, max_length=30, help_text="Gateway code from GET /payments/providers/")
     # NOTE: no amount field. The price always comes from the product on the server.
+
+    def validate_provider(self, value):
+        from .providers import enabled_names
+        if value not in enabled_names():
+            raise serializers.ValidationError("This payment method is not available.")
+        return value
 
     def validate(self, attrs):
         t, i = attrs.get("related_type"), attrs.get("related_id")

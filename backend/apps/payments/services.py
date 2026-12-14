@@ -1,14 +1,17 @@
 import logging
+from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
+from django.db.models import Q as models_Q
 from django.utils import timezone
 
 from apps.notifications.models import Notification
 from apps.notifications.services import notify
 
 from .models import Payment, PaymentEvent
-from .providers import InvalidWebhook, get_provider
+from .providers import GatewayError, InvalidWebhook, PaymentsUnavailable, StatusResult, get_provider
 
 logger = logging.getLogger(__name__)
 
@@ -16,21 +19,47 @@ logger = logging.getLogger(__name__)
 FULFILMENT_HANDLERS = {}
 
 
-def create_payment(user, product, related_type="", related_id=None):
-    provider = get_provider()
-    payment = Payment.objects.create(user=user, product=product, purpose=product.purpose, amount=product.amount,
-                                     provider=provider.name, related_type=related_type, related_id=related_id)
-    checkout = provider.create_checkout(payment)
+class DuplicatePayment(Exception):
+    def __init__(self, payment, message):
+        super().__init__(message)
+        self.payment, self.message = payment, message
+
+
+def create_payment(user, product, related_type="", related_id=None, provider_name=None):
+    """Create a pending payment and start it at the gateway. Returns (payment, checkout_dict).
+    Raises DuplicatePayment (an identical payment is already pending or already paid), PaymentsUnavailable, GatewayError."""
+    provider = get_provider(provider_name)
+    ttl = timedelta(minutes=settings.PAYMENT_PENDING_TTL_MINUTES)
+    with transaction.atomic():
+        same = (Payment.objects.select_for_update()
+                .filter(user=user, product=product, related_type=related_type, related_id=related_id))
+        if related_type and same.filter(status=Payment.Status.SUCCEEDED).exists():
+            raise DuplicatePayment(same.filter(status=Payment.Status.SUCCEEDED).first(), "This item has already been paid for.")
+        pending = same.filter(status=Payment.Status.PENDING, created_at__gte=timezone.now() - ttl).first()
+        if pending:
+            raise DuplicatePayment(pending, "You already have an unfinished payment for this. Check its status or cancel it first.")
+        payment = Payment.objects.create(user=user, product=product, purpose=product.purpose, amount=product.amount,
+                                         provider=provider.name, related_type=related_type, related_id=related_id)
+    try:
+        checkout = provider.create_checkout(payment)
+    except GatewayError as exc:
+        payment.status, payment.failure_reason, payment.completed_at = Payment.Status.FAILED, "Could not start the payment at the gateway.", timezone.now()
+        payment.save(update_fields=["status", "failure_reason", "completed_at"])
+        raise
     payment.provider_reference = checkout["provider_reference"]
     payment.save(update_fields=["provider_reference"])
-    return payment, checkout["checkout_url"]
+    return payment, checkout
 
 
-def _finish(payment, status, reason=""):
+def _finish(payment, status, reason="", transaction_id=""):
     payment.status = status
     payment.failure_reason = reason if status == Payment.Status.FAILED else ""
     payment.completed_at = timezone.now()
-    payment.save(update_fields=["status", "failure_reason", "completed_at"])
+    fields = ["status", "failure_reason", "completed_at"]
+    if transaction_id and status == Payment.Status.SUCCEEDED:
+        payment.transaction_id = transaction_id
+        fields.append("transaction_id")
+    payment.save(update_fields=fields)
     ok = status == Payment.Status.SUCCEEDED
     notify(payment.user, Notification.Kind.PAYMENT, "Payment successful" if ok else "Payment failed",
            f"NPR {payment.amount} for {payment.product.name}.", related=("payment", payment.pk))
@@ -85,14 +114,63 @@ def process_webhook(provider_name, headers, raw_body):
 
 
 def refresh_from_provider(payment):
-    """Ask the gateway (server-side) for the real status. The client can trigger this but cannot influence the answer."""
+    """Ask the gateway (server to server) for the real status. The caller can trigger this but can never influence the answer.
+    A gateway outage raises GatewayError and leaves the payment pending (we never guess)."""
     if payment.status != Payment.Status.PENDING:
         return payment
-    status = get_provider(payment.provider).fetch_status(payment)
-    if status in ("succeeded", "failed"):
+    result = get_provider(payment.provider).fetch_status(payment)
+    if isinstance(result, str):  # legacy providers returned a bare status string
+        result = StatusResult(result)
+    if result and result.status in ("succeeded", "failed"):
         with transaction.atomic():
             locked = Payment.objects.select_for_update().get(pk=payment.pk)
             if locked.status == Payment.Status.PENDING:
-                _finish(locked, status)
+                if result.status == "succeeded" and result.transaction_id and Payment.objects.filter(
+                        provider=locked.provider, transaction_id=result.transaction_id).exclude(pk=locked.pk).exists():
+                    logger.error("Gateway transaction %s already settled another payment; refusing to reuse it", result.transaction_id)
+                    return locked
+                _finish(locked, result.status, result.reason, result.transaction_id)
             payment = locked
     return payment
+
+
+def reconcile(older_than_minutes=5, now=None):
+    """Safety net for customers who paid but never came back to our callback. Run from cron every few minutes:
+
+        python manage.py reconcile_payments
+
+    - pending gateway payments older than `older_than_minutes` are checked with the gateway
+    - pending payments older than PAYMENT_PENDING_TTL_MINUTES that the gateway still has not completed are marked failed (expired)
+    - payments the customer cancelled in the last 24 h are re-checked: money that arrived after a local cancel must not be lost
+    Returns a dict of counters. A gateway outage changes nothing."""
+    now = now or timezone.now()
+    ttl = timedelta(minutes=settings.PAYMENT_PENDING_TTL_MINUTES)
+    out = {"checked": 0, "succeeded": 0, "failed": 0, "expired": 0, "recovered_after_cancel": 0, "gateway_errors": 0}
+    gateway = ~models_Q(provider="sandbox")
+    pending = Payment.objects.filter(gateway, status=Payment.Status.PENDING, created_at__lte=now - timedelta(minutes=older_than_minutes))
+    for p in pending:
+        out["checked"] += 1
+        try:
+            p = refresh_from_provider(p)
+        except (GatewayError, PaymentsUnavailable):
+            out["gateway_errors"] += 1
+            continue
+        if p.status == Payment.Status.SUCCEEDED:
+            out["succeeded"] += 1
+        elif p.status == Payment.Status.FAILED:
+            out["failed"] += 1
+        elif p.created_at <= now - ttl:
+            _finish(p, Payment.Status.FAILED, "The payment was not completed in time.")
+            out["expired"] += 1
+    cancelled = Payment.objects.filter(gateway, status=Payment.Status.CANCELLED, created_at__gte=now - timedelta(hours=24))
+    for p in cancelled:
+        try:
+            result = get_provider(p.provider).fetch_status(p)
+        except (GatewayError, PaymentsUnavailable):
+            out["gateway_errors"] += 1
+            continue
+        if isinstance(result, StatusResult) and result.status == "succeeded":
+            logger.warning("Payment %s was cancelled locally but the gateway confirms it was paid; recovering", p.pk)
+            _finish(p, Payment.Status.SUCCEEDED, transaction_id=result.transaction_id)
+            out["recovered_after_cancel"] += 1
+    return out

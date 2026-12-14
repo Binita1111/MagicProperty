@@ -68,7 +68,7 @@ function Shell({
   });
 
   return (
-    <main className="flex min-h-[75vh] items-center justify-center bg-cream px-4 py-12">
+    <main className="flex min-h-[75vh] items-center justify-center bg-canvas px-4 py-12">
       <div className="w-full max-w-md space-y-6 rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8">
         <div className="text-center">
           <Link

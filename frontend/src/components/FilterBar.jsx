@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { getCategories } from "../lib/api";
-import { DISTRICT_SUGGESTIONS } from "../lib/fields";
+import { useLocations } from "../lib/useLocations";
 
 /**
  * Filter keys per tab.
@@ -60,6 +60,7 @@ export function filtersFromParams(type, params) {
 }
 
 export default function FilterBar({ type, filters = {}, onApply }) {
+  const { districts } = useLocations();
   const [draft, setDraft] = useState(filters);
   const [cats, setCats] = useState([]);
 
@@ -160,7 +161,7 @@ export default function FilterBar({ type, filters = {}, onApply }) {
           />
 
           <datalist id="district-suggestions">
-            {DISTRICT_SUGGESTIONS.map((district) => (
+            {districts.map((district) => (
               <option key={district} value={district} />
             ))}
           </datalist>

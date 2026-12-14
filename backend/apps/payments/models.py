@@ -45,7 +45,8 @@ class Payment(models.Model):
     currency = models.CharField(max_length=3, default="NPR")
     provider = models.CharField(max_length=30)
     reference = models.CharField(max_length=40, unique=True, default=new_reference, editable=False)
-    provider_reference = models.CharField(max_length=100, blank=True)
+    provider_reference = models.CharField(max_length=100, blank=True)   # our id at the gateway (eSewa transaction_uuid / Khalti pidx)
+    transaction_id = models.CharField(max_length=100, blank=True)       # the gateway's own receipt id, set only after verification
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
     failure_reason = models.CharField(max_length=255, blank=True)
     related_type = models.CharField(max_length=20, blank=True)
@@ -55,6 +56,11 @@ class Payment(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            # one gateway transaction can never settle two different payments
+            models.UniqueConstraint(fields=["provider", "transaction_id"], condition=~models.Q(transaction_id=""),
+                                    name="unique_provider_transaction_id"),
+        ]
 
     # NOTE: there is deliberately NO field for card numbers, CVV, or any payment credential.
 

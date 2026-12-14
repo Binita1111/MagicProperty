@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from apps.accounts.models import log_action
 from apps.accounts.permissions import IsPlatformAdmin, IsProvider
 from apps.notifications.models import Notification
-from apps.notifications.services import notify
+from apps.notifications.services import notify, notify_admins
 
 from .filters import ListingFilter, ProviderFilter
 from .models import ServiceListing, ServiceProvider, ServiceRequest
@@ -52,7 +52,8 @@ class ProviderViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if ServiceProvider.objects.filter(user=self.request.user).exists():
             raise ValidationError("You already have a professional profile.")
-        serializer.save(user=self.request.user)
+        provider = serializer.save(user=self.request.user)
+        notify_admins(Notification.Kind.SYSTEM, "New professional awaiting verification", f'"{provider.display_name}" created a profile.', related=("moderation", provider.pk))
 
     @action(detail=True, methods=["post"])
     def verify(self, request, pk=None):

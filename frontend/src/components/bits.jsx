@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { TYPE_META, initials } from "../lib/meta";
 
 const AVATAR_BG = {
@@ -31,13 +32,22 @@ const STATUS_STYLE = {
   accepted: "bg-[#e3f4ea] text-ok",
   completed: "bg-[#e5ecf9] text-[#2c4f94]",
   cancelled: "bg-[#efefed] text-off",
+  succeeded: "bg-[#e3f4ea] text-ok",
+  failed: "bg-[#fbe5e3] text-[#b3261e]",
+  planning: "bg-[#e5ecf9] text-[#2c4f94]",
+  in_progress: "bg-[#fbf0dc] text-warn",
+  on_hold: "bg-[#efefed] text-off",
+  not_started: "bg-[#efefed] text-off",
+  skipped: "bg-[#efefed] text-off",
+  hidden: "bg-[#fbe5e3] text-[#b3261e]",
+  visible: "bg-[#e3f4ea] text-ok",
 };
 
 export function StatusPill({ status }) {
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[status] ?? STATUS_STYLE.inactive}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {status}
+      {String(status).replace(/_/g, " ")}
     </span>
   );
 }
@@ -118,6 +128,94 @@ export function Empty({ icon = "🔎", title, children }) {
       <p className="text-4xl" aria-hidden="true">{icon}</p>
       <p className="mt-3 font-bold">{title}</p>
       {children && <p className="mt-1 text-sm text-muted">{children}</p>}
+    </div>
+  );
+}
+
+/**
+ * Shared loading / error / empty wrapper for useAsync() results.
+ * `empty` is shown when the data is an empty array; `children(data)` renders the data.
+ */
+export function Async({ state, children, empty = null, skeletons = 1, isEmpty = (d) => Array.isArray(d) && d.length === 0 }) {
+  if (state.loading && !state.data) {
+    return (
+      <div className="space-y-3" role="status" aria-label="Loading">
+        {Array.from({ length: skeletons }, (_, i) => <SkeletonCard key={i} />)}
+      </div>
+    );
+  }
+  if (state.error && !state.data) {
+    return (
+      <Notice kind="error">
+        {state.error}{" "}
+        <button type="button" className="font-semibold underline" onClick={state.reload}>Retry</button>
+      </Notice>
+    );
+  }
+  if (state.data && isEmpty(state.data)) return empty;
+  return children(state.data);
+}
+
+/** Label + control + inline error. `as` is input | select | textarea. */
+export function Field({ id, label, error, hint, as = "input", children, className = "", ...rest }) {
+  const common = {
+    id,
+    className: `input ${error ? "!border-red-500" : ""}`,
+    "aria-invalid": !!error,
+    "aria-describedby": error ? `${id}-err` : hint ? `${id}-hint` : undefined,
+    ...rest,
+  };
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="label">{label}{rest.required && <span className="text-red-600"> *</span>}</label>
+      {as === "select" ? <select {...common}>{children}</select> : as === "textarea" ? <textarea rows={3} {...common} /> : <input {...common} />}
+      {hint && !error && <p id={`${id}-hint`} className="mt-1 text-xs text-muted">{hint}</p>}
+      {error && <p id={`${id}-err`} className="mt-1 text-xs font-medium text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+/** Centered dialog with a title bar. Closes on Escape or backdrop click. */
+export function Modal({ title, onClose, children, wide = false }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={`flex max-h-[92vh] w-full ${wide ? "max-w-3xl" : "max-w-xl"} flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl`}>
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 className="text-lg font-extrabold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-canvas text-muted hover:text-ink">✕</button>
+        </div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Previous / next for DRF page-number lists. */
+export function Pager({ page, count, pageSize = 12, onPage }) {
+  const pages = Math.max(1, Math.ceil(count / pageSize));
+  if (pages <= 1) return null;
+  return (
+    <div className="flex items-center justify-between pt-2 text-sm">
+      <button type="button" className="btn border border-line disabled:opacity-40" disabled={page <= 1} onClick={() => onPage(page - 1)}>← Previous</button>
+      <span className="text-muted">Page {page} of {pages} · {count} total</span>
+      <button type="button" className="btn border border-line disabled:opacity-40" disabled={page >= pages} onClick={() => onPage(page + 1)}>Next →</button>
+    </div>
+  );
+}
+
+/** Horizontal progress bar. */
+export function ProgressBar({ value, label }) {
+  const v = Math.max(0, Math.min(100, Number(value) || 0));
+  return (
+    <div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-canvas" role="progressbar" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100} aria-label={label || "Progress"}>
+        <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${v}%` }} />
+      </div>
     </div>
   );
 }

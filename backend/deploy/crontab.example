@@ -1,0 +1,7 @@
+# crontab -e   (as the user that runs the app, e.g. "magic")
+# Re-check payments whose customers paid but never returned to the site (eSewa / Khalti)
+*/5 * * * *  cd /srv/magic_property/backend && venv/bin/python manage.py reconcile_payments >> /var/log/magicproperty/cron.log 2>&1
+# Remove expired JWT blacklist rows and expired sessions
+30 3 * * *   cd /srv/magic_property/backend && venv/bin/python manage.py flushexpiredtokens && venv/bin/python manage.py clearsessions >> /var/log/magicproperty/cron.log 2>&1
+# Backup database + files
+15 2 * * *   /srv/magic_property/backend/deploy/backup.sh >> /var/log/magicproperty/backup.log 2>&1

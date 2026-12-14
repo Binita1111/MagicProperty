@@ -98,7 +98,7 @@ function toApiError(status, body, statusText) {
       : statusText || "Something went wrong";
   }
 
-  return { status, fieldErrors, message };
+  return { status, fieldErrors, message, data: body }; // data: the raw error body (e.g. the existing payment on a 409)
 }
 
 let refreshing = null;
@@ -131,7 +131,7 @@ async function refreshAccess() {
 /** @returns parsed JSON, or null for 204 */
 async function http(
   path,
-  { method = "GET", json, form, params, auth = true } = {},
+  { method = "GET", json, form, params, auth = true, blob = false } = {},
   retried = false
 ) {
   const qs = params
@@ -167,7 +167,7 @@ async function http(
 
   if (res.status === 401 && auth && !retried && store.get(REFRESH)) {
     if (await refreshAccess()) {
-      return http(path, { method, json, form, params, auth }, true);
+      return http(path, { method, json, form, params, auth, blob }, true);
     }
 
     clearTokens();
@@ -184,6 +184,7 @@ async function http(
     throw toApiError(res.status, body, res.statusText);
   }
 
+  if (blob) return res.blob();
   return res.status === 204 ? null : res.json();
 }
 
@@ -655,84 +656,84 @@ function remap(err, map) {
   return err;
 }
 
-/** Seller → POST /properties/ then POST /properties/{id}/images/. */
-export async function createProperty(v, photo) {
+/** Form values → the JSON body the Django property serializer expects. Shared by create and edit. */
+function propertyBody(v) {
   const body = clean({
     title: v.title,
     category: num(v.category),
     price: v.price,
     description: v.description,
-
     district: v.district,
     municipality: v.municipality,
     ward: v.ward,
     address: v.address,
-
     bedrooms: v.bedrooms,
     bathrooms: v.bathrooms,
-
     land_area: v.land_area,
     area_unit: v.land_area ? v.area_unit : "",
     building_area: v.building_area,
-
     ownership_type: v.ownership_type,
     latitude: v.latitude,
     longitude: v.longitude,
     province: v.province,
   });
+  // features is always sent (even empty) so an edit can clear them
+  body.features = list(v.features);
+  return body;
+}
 
-  const features = list(v.features);
-  if (features.length) body.features = features;
-
-  const created = await http("/properties/", {
-    method: "POST",
-    json: body,
-  });
-
-  let card = toProperty(created);
-  let photoError = null;
-
-  if (photo) {
+/** Upload photos one by one; the first becomes the primary photo unless the property already has images. */
+async function uploadPhotos(propertyId, photos, makeFirstPrimary) {
+  const errors = [];
+  const uploaded = [];
+  for (let i = 0; i < photos.length; i++) {
     try {
       const fd = new FormData();
-      fd.append("image", photo);
-      fd.append("is_primary", "true");
-
-      const uploadedImage = await http(
-        `/properties/${created.id}/images/`,
-        {
-          method: "POST",
-          form: fd,
-        }
-      );
-
-      // Keep the same image-object structure used by the API serializer.
-      const existingImages = created.images ?? [];
-      const imageRecord =
-        uploadedImage && typeof uploadedImage === "object"
-          ? uploadedImage
-          : null;
-
-      const updatedProperty = {
-        ...created,
-        images: imageRecord
-          ? [
-              ...existingImages.filter(
-                (item) => item.id !== imageRecord.id
-              ),
-              imageRecord,
-            ]
-          : existingImages,
-      };
-
-      card = toProperty(updatedProperty);
+      fd.append("image", photos[i]);
+      fd.append("is_primary", makeFirstPrimary && i === 0 ? "true" : "false");
+      uploaded.push(await http(`/properties/${propertyId}/images/`, { method: "POST", form: fd }));
     } catch (e) {
-      photoError = e.fieldErrors?.image || e.message;
+      errors.push(`${photos[i].name}: ${e.fieldErrors?.image || e.message}`);
     }
   }
+  return { uploaded, photoError: errors.length ? errors.join(" · ") : null };
+}
 
+const asPhotoList = (photos) => (Array.isArray(photos) ? photos : photos ? [photos] : []);
+
+/** Seller → POST /properties/ then POST /properties/{id}/images/ for every selected photo. */
+export async function createProperty(v, photos) {
+  const created = await http("/properties/", { method: "POST", json: propertyBody(v) });
+  const files = asPhotoList(photos);
+  let card = toProperty(created);
+  let photoError = null;
+  if (files.length) {
+    const r = await uploadPhotos(created.id, files, true);
+    photoError = r.photoError;
+    card = toProperty({ ...created, images: [...(created.images ?? []), ...r.uploaded] });
+  }
   return { card, photoError };
 }
+
+/** Seller → PATCH /properties/{id}/ (the API sends an edited listing back to moderation). */
+export async function updateProperty(id, v, newPhotos, removeImageIds = []) {
+  let updated = await http(`/properties/${id}/`, { method: "PATCH", json: propertyBody(v) });
+  for (const imageId of removeImageIds) {
+    await http(`/properties/${id}/images/${imageId}/`, { method: "DELETE" }).catch(() => {});
+  }
+  const files = asPhotoList(newPhotos);
+  let photoError = null;
+  if (files.length) {
+    const hasPrimaryLeft = (updated.images ?? []).some((i) => i.is_primary && !removeImageIds.includes(i.id));
+    photoError = (await uploadPhotos(id, files, !hasPrimaryLeft)).photoError;
+  }
+  // re-read so the card reflects removed/added images
+  updated = await http(`/properties/${id}/`);
+  return { card: toProperty(updated), photoError };
+}
+
+/** Raw property record (with image ids) for the edit form. */
+export const getPropertyRaw = (id) => http(`/properties/${id}/`);
 
 /** Provider → POST /services/providers/ (one profile per account). */
 export async function createProfessional(v) {
@@ -980,31 +981,144 @@ export const createInterestRegistration = (data) =>
     auth: false,
   });
 
-// ------------------------------------------------------------------ chatbot
+// ================================================================== recommendations
+/** Properties scored for the current visitor. Own listings / unapproved listings are never returned by the API. */
+export async function getPropertyRecommendations(params = {}) {
+  const r = await http("/recommendations/properties/", { params });
+  return {
+    disclaimer: r.disclaimer,
+    count: r.count,
+    results: r.results.map((x) => ({ score: x.score, reasons: x.reasons ?? [], item: toProperty(x.property) })),
+  };
+}
 
-/** Get all conversations belonging to the logged-in user. */
-export const getConversations = () =>
-  collect("/chatbot/conversations/");
+export async function getProviderRecommendations(params = {}) {
+  const [r, cats] = await Promise.all([
+    http("/recommendations/providers/", { params }),
+    getCategories().catch(() => []),
+  ]);
+  return {
+    disclaimer: r.disclaimer,
+    count: r.count,
+    results: r.results.map((x) => ({ score: x.score, reasons: x.reasons ?? [], item: toProfessional(x.provider, cats) })),
+  };
+}
 
-/** Get one conversation with its saved messages. */
-export const getConversation = (id) =>
-  http(`/chatbot/conversations/${id}/`);
-
-/** Create a new conversation. */
-export const createConversation = () =>
-  http("/chatbot/conversations/", {
-    method: "POST",
-  });
-
-/** Send a message and receive the assistant's reply. */
+// ================================================================== chatbot
+export const listConversations = () => collect("/chatbot/conversations/");
+export const createConversation = () => http("/chatbot/conversations/", { method: "POST", json: {} });
+export const getConversation = (id) => http(`/chatbot/conversations/${id}/`);
+export const deleteConversation = (id) => http(`/chatbot/conversations/${id}/`, { method: "DELETE" });
+/** → { user_message, assistant_message, disclaimer }. A failed/unconfigured AI still returns a fallback message, never an error. */
 export const sendChatMessage = (id, content) =>
-  http(`/chatbot/conversations/${id}/messages/`, {
-    method: "POST",
-    json: { content },
-  });
+  http(`/chatbot/conversations/${id}/messages/`, { method: "POST", json: { content } });
 
-/** Delete a conversation. */
-export const deleteConversation = (id) =>
-  http(`/chatbot/conversations/${id}/`, {
-    method: "DELETE",
-  });
+// ================================================================== documents
+export const getDocumentCategories = () => http("/documents/categories/");
+export const createDocumentCategory = (data) => http("/documents/categories/", { method: "POST", json: data });
+export const updateDocumentCategory = (id, data) => http(`/documents/categories/${id}/`, { method: "PATCH", json: data });
+export const deleteDocumentCategory = (id) => http(`/documents/categories/${id}/`, { method: "DELETE" });
+
+/** params: { mine, is_template, category, search } */
+export const listDocuments = (params = {}) => collect("/documents/", params);
+
+export function uploadDocument({ title, description, category, file, is_template }) {
+  const fd = new FormData();
+  fd.append("title", title);
+  fd.append("category", String(category));
+  fd.append("file", file);
+  if (description) fd.append("description", description);
+  if (is_template) fd.append("is_template", "true");
+  return http("/documents/", { method: "POST", form: fd });
+}
+
+export const updateDocument = (id, data) => http(`/documents/${id}/`, { method: "PATCH", json: data });
+export const deleteDocument = (id) => http(`/documents/${id}/`, { method: "DELETE" });
+export const shareDocument = (id, email) => http(`/documents/${id}/share/`, { method: "POST", json: { email } });
+export const unshareDocument = (id, email) => http(`/documents/${id}/unshare/`, { method: "POST", json: { email } });
+
+/** Downloads through the authenticated API route and hands the browser a temporary object URL. */
+export async function downloadDocument(doc) {
+  const blob = await http(`/documents/${doc.id}/download/`, { blob: true });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = doc.original_name || `document-${doc.id}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+// ================================================================== cost estimation
+export const createEstimate = (data) => http("/estimates/", { method: "POST", json: clean(data) });
+export const listEstimates = () => collect("/estimates/");
+export const getEstimate = (id) => http(`/estimates/${id}/`);
+export const deleteEstimate = (id) => http(`/estimates/${id}/`, { method: "DELETE" });
+export const listRates = () => http("/estimates/rates/");
+export const createRate = (data) => http("/estimates/rates/", { method: "POST", json: data });
+export const updateRate = (id, data) => http(`/estimates/rates/${id}/`, { method: "PATCH", json: data });
+export const deleteRate = (id) => http(`/estimates/rates/${id}/`, { method: "DELETE" });
+
+// ================================================================== construction projects
+export const listProjects = () => collect("/projects/");
+export const createProject = (data) => http("/projects/", { method: "POST", json: clean(data) });
+export const getProject = (id) => http(`/projects/${id}/`);
+export const updateProject = (id, data) => http(`/projects/${id}/`, { method: "PATCH", json: data });
+export const deleteProject = (id) => http(`/projects/${id}/`, { method: "DELETE" });
+export const addProjectMember = (id, email, role) => http(`/projects/${id}/members/`, { method: "POST", json: { email, role } });
+export const removeProjectMember = (id, userId) => http(`/projects/${id}/members/${userId}/`, { method: "DELETE" });
+export const updateStage = (id, data) => http(`/projects/stages/${id}/`, { method: "PATCH", json: data });
+export const addTask = (stageId, title) => http(`/projects/stages/${stageId}/tasks/`, { method: "POST", json: { title } });
+export const updateTask = (id, data) => http(`/projects/tasks/${id}/`, { method: "PATCH", json: data });
+export const deleteTask = (id) => http(`/projects/tasks/${id}/`, { method: "DELETE" });
+export const listStageTemplates = () => http("/projects/templates/");
+export const createStageTemplate = (data) => http("/projects/templates/", { method: "POST", json: data });
+export const updateStageTemplate = (id, data) => http(`/projects/templates/${id}/`, { method: "PATCH", json: data });
+export const deleteStageTemplate = (id) => http(`/projects/templates/${id}/`, { method: "DELETE" });
+
+// ================================================================== payments (sandbox)
+export const listPaymentProducts = () => http("/payments/products/", { auth: false });
+export const adminListPaymentProducts = () => http("/payments/products/");
+export const createPaymentProduct = (data) => http("/payments/products/", { method: "POST", json: data });
+export const updatePaymentProduct = (id, data) => http(`/payments/products/${id}/`, { method: "PATCH", json: data });
+export const deletePaymentProduct = (id) => http(`/payments/products/${id}/`, { method: "DELETE" });
+/** The price is never sent: the server takes it from the product. → { payment, checkout_url } */
+export const createPayment = (product, related, provider) =>
+  http("/payments/", { method: "POST", json: clean({ product, provider, ...(related ?? {}) }) });
+/** Payment methods that are enabled AND configured on the server: [{ code, name, mode }] */
+export const listPaymentProviders = () => http("/payments/providers/", { auth: false });
+export const getPaymentByReference = async (reference) => (await http("/payments/", { params: { reference } })).results[0] ?? null;
+export const getReceipt = (id) => http(`/payments/${id}/receipt/`);
+export const listPayments = (params = {}) => collect("/payments/", params);
+/** Asks the server to re-check with the provider. The browser cannot influence the answer. */
+export const verifyPayment = (id) => http(`/payments/${id}/verify/`, { method: "POST" });
+export const cancelPayment = (id) => http(`/payments/${id}/cancel/`, { method: "POST" });
+
+// ================================================================== admin
+export const getAdminStats = () => http("/admin/stats/");
+export const adminListUsers = (params = {}) => http("/admin/users/", { params });
+export const adminUpdateUser = (id, data) => http(`/admin/users/${id}/`, { method: "PATCH", json: data });
+/** Admins see hidden reviews too. */
+export const adminListReviews = (params = {}) => http("/reviews/", { params: { ordering: "-created_at", ...params } });
+export const hideReview = (id, note) => http(`/reviews/${id}/hide/`, { method: "POST", json: { note: note ?? "" } });
+export const unhideReview = (id) => http(`/reviews/${id}/unhide/`, { method: "POST" });
+export const getAllCategories = () => http("/categories/");
+const bustCategories = (p) => p.finally(() => { catPromise = null; });
+export const createCategory = (data) => bustCategories(http("/categories/", { method: "POST", json: data }));
+export const updateCategory = (id, data) => bustCategories(http(`/categories/${id}/`, { method: "PATCH", json: data }));
+export const deleteCategory = (id) => bustCategories(http(`/categories/${id}/`, { method: "DELETE" }));
+
+// ================================================================== email confirmation
+export const verifyEmail = (token) => http("/auth/verify-email/", { method: "POST", json: { token }, auth: false });
+export const resendVerification = () => http("/auth/verify-email/resend/", { method: "POST" });
+
+// ================================================================== locations (backend reference data)
+let locPromise = null;
+/** { districts: [{ id, name, province }], municipalities: [{ id, name, district }] } — cached; a failure is not cached. */
+export function getLocations() {
+  locPromise ??= Promise.all([http("/locations/districts/", { auth: false }), http("/locations/municipalities/", { auth: false })])
+    .then(([districts, municipalities]) => ({ districts, municipalities }))
+    .catch((e) => { locPromise = null; throw e; });
+  return locPromise;
+}

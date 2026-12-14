@@ -37,6 +37,10 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
     phone = models.CharField(max_length=20, blank=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.BUYER)
+    # Set when the user opens the link we email them at registration. Not required to log in.
+    email_verified = models.BooleanField(default=False)
+    # Opt-out for notification emails. Security emails (password changed, verification) are always sent.
+    email_notifications = models.BooleanField(default=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

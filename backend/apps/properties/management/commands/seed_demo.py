@@ -43,7 +43,16 @@ LISTINGS = [
 class Command(BaseCommand):
     help = "Create demo users, properties, providers and service listings (idempotent)."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--force", action="store_true", help="run even though DEBUG is off (NEVER on a real production database)")
+
     def handle(self, *args, **opts):
+        from django.conf import settings
+        from django.core.management.base import CommandError
+
+        if not settings.DEBUG and not opts["force"]:
+            raise CommandError("seed_demo creates accounts (including an administrator) with a PUBLISHED password, so it is blocked when DEBUG is off. "
+                               "Use `seed_initial_data` + `ensure_admin` for a real server, or pass --force on a throw-away demo machine.")
         def user(email, role, first, last="", **extra):
             u, made = User.objects.get_or_create(email=email, defaults={"role": role, "first_name": first, "last_name": last, **extra})
             if made:

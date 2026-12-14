@@ -37,8 +37,8 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "phone", "role", "is_active", "profile"]
-        read_only_fields = ["id", "email", "role", "is_active"]
+        fields = ["id", "email", "first_name", "last_name", "phone", "role", "is_active", "email_verified", "email_notifications", "profile"]
+        read_only_fields = ["id", "email", "role", "is_active", "email_verified"]
 
     def update(self, instance, validated_data):
         profile_data = validated_data.pop("profile", {})

@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from django.conf import settings
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -7,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
 from . import services
-from .models import Conversation
+from .models import Conversation, Message
 from .serializers import (
     ConversationDetailSerializer, ConversationSerializer, MessageSerializer, SendMessageSerializer,
 )
@@ -45,6 +49,11 @@ class ConversationViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins
         s.is_valid(raise_exception=True)
         if conv.messages.count() >= MAX_MESSAGES_PER_CONVERSATION:
             raise ValidationError("This conversation is full. Please start a new one.")
+        limit = settings.CHATBOT_DAILY_MESSAGE_LIMIT
+        used = Message.objects.filter(conversation__user=request.user, role=Message.Role.USER,
+                                      created_at__gte=timezone.now() - timedelta(hours=24)).count()
+        if limit and used >= limit:  # cost control: protects the AI budget from loops and abuse
+            return Response({"detail": f"You have reached today's limit of {limit} assistant messages. Please try again tomorrow."}, status=429)
         user_msg, bot_msg = services.reply_to(conv, s.validated_data["content"])
         return Response({"user_message": MessageSerializer(user_msg).data,
                          "assistant_message": MessageSerializer(bot_msg).data,

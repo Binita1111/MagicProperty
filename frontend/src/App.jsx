@@ -1,5 +1,5 @@
 
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import {
   Navigate,
   Route,
@@ -11,8 +11,6 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import AuthProvider, { useAuth } from "./components/AuthProvider";
 import UIProvider from "./components/UIProvider";
-
-import ChatbotPage from "./pages/ChatbotPage";
 
 import {
   LoginPage,
@@ -30,16 +28,25 @@ import DetailPage from "./pages/DetailPage";
 import DashboardPage from "./pages/DashboardPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import NotFound from "./pages/NotFound";
+import ToolsHubPage from "./pages/ToolsHubPage";
+import RecommendationsPage from "./pages/RecommendationsPage";
+import AssistantPage from "./pages/AssistantPage";
+import DocumentsPage from "./pages/DocumentsPage";
+import EstimatorPage from "./pages/EstimatorPage";
+import ProjectsPage from "./pages/ProjectsPage";
+import ProjectDetailPage from "./pages/ProjectDetailPage";
+import PaymentsPage from "./pages/PaymentsPage";
+import PaymentResultPage from "./pages/PaymentResultPage";
+import ReceiptPage from "./pages/ReceiptPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (hash) {
       requestAnimationFrame(() => {
-        const target = document.getElementById(
-          decodeURIComponent(hash.slice(1)),
-        );
+        const target = document.getElementById(hash.slice(1));
 
         target?.scrollIntoView({
           behavior: "smooth",
@@ -104,15 +111,19 @@ function AppRoutes() {
       <Header />
 
       <Routes>
+        {/* Homepage with the embedded marketplace */}
         <Route path="/" element={<LandingPage />} />
 
+        {/* Old Explore URL redirects to the homepage marketplace */}
         <Route
           path="/explore"
           element={<Navigate to="/#explore" replace />}
         />
 
+        {/* Asset growth remains a separate page */}
         <Route path="/grow" element={<GrowAssetsPage />} />
 
+        {/* Authentication */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/signup" element={<RegisterPage />} />
@@ -127,23 +138,37 @@ function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Dashboard and its sections */}
+        {/* Protected pages */}
         <Route
-          path="/dashboard/:tab?"
+          path="/dashboard"
           element={
             <ProtectedRoute>
               <DashboardPage />
             </ProtectedRoute>
           }
         />
+
+        {/* BUG FIX: dashboard tabs (/dashboard/inquiries, /dashboard/saved ...) had no route and fell through to the detail page */}
         <Route
-          path="/chatbot"
+          path="/dashboard/:tab"
           element={
             <ProtectedRoute>
-              <ChatbotPage />
+              <DashboardPage />
             </ProtectedRoute>
           }
         />
+        {/* Toolkit modules */}
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/tools" element={<ToolsHubPage />} />
+        <Route path="/recommendations" element={<RecommendationsPage />} />
+        <Route path="/assistant" element={<ProtectedRoute><AssistantPage /></ProtectedRoute>} />
+        <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
+        <Route path="/estimator" element={<ProtectedRoute><EstimatorPage /></ProtectedRoute>} />
+        <Route path="/projects" element={<ProtectedRoute><ProjectsPage /></ProtectedRoute>} />
+        <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetailPage /></ProtectedRoute>} />
+        <Route path="/payments" element={<ProtectedRoute><PaymentsPage /></ProtectedRoute>} />
+        <Route path="/payments/result/:reference" element={<ProtectedRoute><PaymentResultPage /></ProtectedRoute>} />
+        <Route path="/payments/:id/receipt" element={<ProtectedRoute><ReceiptPage /></ProtectedRoute>} />
         <Route
           path="/notifications"
           element={
@@ -153,10 +178,10 @@ function AppRoutes() {
           }
         />
 
-        {/* Property, service and professional details */}
+        {/* Individual listing detail pages */}
         <Route path="/:type/:code" element={<DetailPage />} />
 
-        {/* Listing feeds */}
+        {/* Existing standalone category URLs remain available */}
         <Route path="/:type" element={<FeedPage />} />
 
         <Route path="*" element={<NotFound />} />

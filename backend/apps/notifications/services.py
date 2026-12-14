@@ -30,3 +30,16 @@ def notify(user, kind, title, message="", related=None):
 
 def mark_all_read(user):
     return Notification.objects.filter(user=user, is_read=False).update(is_read=True)
+
+
+def notify_admins(kind, title, message="", related=None):
+    """Tell every active administrator (in-app and, per their settings, by email). Never raises."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+
+    User = get_user_model()
+    for admin in User.objects.filter(Q(is_staff=True) | Q(role="admin"), is_active=True):
+        try:
+            notify(admin, kind, title, message, related)
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not notify administrator %s", admin.pk)

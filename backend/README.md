@@ -1,55 +1,58 @@
-# Magic Property Backend
+# MagicProperty backend
 
 Django 5 + Django REST Framework + Simple JWT. SQLite for local development, PostgreSQL for production.
-Full endpoint reference: **docs/API.md**. Live Swagger UI: `/api/docs/`.
+Endpoint reference: **docs/API.md** (Swagger at `/api/docs/` in development). Reports: `../docs/` (testing, security, completion).
 
 ## Modules
-accounts · categories · properties (+favorites) · services · inquiries · **reviews · notifications · recommendations · chatbot · documents · estimation · projects · payments**
+accounts · categories · **locations** · properties (+favorites) · services · inquiries · reviews · notifications (in-app + email) · recommendations · chatbot · documents · estimation · projects · **payments (eSewa, Khalti, sandbox)**
 
-## Run locally (Windows PowerShell)
-```powershell
-cd magic_property
-python -m venv venv
-venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-pip install -r requirements\base.txt
-copy .env.example .env             # then put a long random value in SECRET_KEY
+## Run locally
+```bash
+cd backend
+python -m venv venv && source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements/base.txt
+cp .env.example .env                                       # Windows: copy .env.example .env   (any SECRET_KEY text works in development)
 python manage.py migrate
-python manage.py seed_categories
-python manage.py seed_project_stages
-python manage.py seed_demo         # optional demo users/properties/providers for the frontend
-python manage.py createsuperuser
-python manage.py runserver
-python manage.py test              # expect: OK
+python manage.py seed_initial_data                         # categories, 77 districts + cities, document categories, construction stages
+ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-long-unique-passphrase' python manage.py ensure_admin   # or run it without ADMIN_PASSWORD to be prompted
+python manage.py check_initial_data                        # verifies the result; exits with an error if something is missing
+python manage.py runserver                                 # http://127.0.0.1:8000
+python manage.py test                                      # expect: OK
 ```
-Upgrading an existing database: just run `python manage.py migrate` (new migrations only add tables and one `features` column on properties).
+Optional, **development only**: `python manage.py seed_demo` (demo users with a *published* password; it refuses to run when `DEBUG=False`) and `python manage.py seed_initial_data --demo` (clearly labelled **illustrative** cost rates and example payment products).
 
-## Environment variables (.env)
-See `.env.example` (every variable is documented there). Key ones: `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `DB_*` (PostgreSQL), `PRIVATE_MEDIA_ROOT`, `AI_PROVIDER/AI_API_KEY/AI_MODEL`, `PAYMENT_MODE/PAYMENT_WEBHOOK_SECRET`. Comments in `.env` must be on their own line.
+Upgrading an existing database: `python manage.py migrate`, then `python manage.py seed_initial_data` (never deletes or overwrites; safe to repeat).
 
-## Things an administrator must set up (nothing is pre-filled)
-- **Cost rates** (`/admin/` → Cost rates, or `/api/estimates/rates/`): the system ships **no prices**. Each rate needs a source and effective date.
-- **Document categories** and any contract templates (admin uploads with `is_template`).
-- **Payment products** and prices. Payments run in sandbox only; no live gateway exists yet.
-- **Stage templates**: edit the default 18 construction stages (durations/checklists are generic starting points).
-- **AI chatbot** (optional): set `AI_PROVIDER=anthropic`, `AI_API_KEY`, `AI_MODEL`. Without them the chatbot answers with a safe fallback.
+## Management commands
+| Command | Purpose |
+|---|---|
+| `seed_initial_data [--demo]` | Runs `seed_categories`, `seed_project_stages`, `seed_locations`, `seed_document_categories`; `--demo` adds `seed_demo_pricing`; creates the admin if `ADMIN_EMAIL`+`ADMIN_PASSWORD` are set |
+| `ensure_admin` | Create/repair the administrator. **No default password**; validated; never printed |
+| `check_initial_data` | Verifies reference data, the dropdown endpoints, an active admin and foreign-key integrity |
+| `check_email you@example.com` | Sends a real test email with the current SMTP settings |
+| `check_chatbot` | One tiny request to the configured AI provider |
+| `check_payment_gateways` | Probes eSewa/Khalti connectivity and credentials (no money moves) |
+| `reconcile_payments` | Cron job: settles customers who paid but never returned; expires abandoned payments |
+| `check --deploy` | Django's production audit plus MagicProperty's own checks (weak key, console email, http URLs, demo accounts ...) |
 
-## Deploy to a Linux VPS (after everything works locally)
-1. Install: `python3 python3-venv postgresql nginx`. Create a database and user in PostgreSQL.
-2. Copy the project to `/srv/magic_property`, create a venv, `pip install -r requirements/production.txt`.
-3. Create `.env` with `DEBUG=False`, a new random `SECRET_KEY`, your `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` (your frontend URL), `CSRF_TRUSTED_ORIGINS`, all `DB_*`, and `PRIVATE_MEDIA_ROOT=/srv/magic_private` (outside the code folder, owned by the app user, mode 700).
-4. `python manage.py migrate && python manage.py collectstatic --noinput && python manage.py createsuperuser`
-5. Gunicorn under systemd: `deploy/magicproperty.service.example`. Nginx + HTTPS (certbot): `deploy/nginx.conf.example`. Do **not** expose the private documents folder in Nginx.
-6. Verify: run `DEBUG=False python manage.py check --deploy` (should report no issues).
-7. Back up PostgreSQL (`pg_dump`, nightly) **and** the `media/` and private documents folders.
+## Environment variables
+Every variable is documented in `.env.example`; a test fails if the code reads a variable that is not listed there. A **blank** value (`NAME=`) means "use the default". Comments must be on their own line.
+Groups: core/security · database · files · email · AI chatbot · payments · logging. Production values and rationale: `../DEPLOYMENT.md`.
 
-## Security notes
-Role checked on the server; object-level permissions on every record; uploads validated by type, size and content; private documents served only through an authenticated endpoint; throttling on auth, chatbot, downloads and webhooks; payment success accepted only from signed, de-duplicated, amount-checked webhooks; no card data stored; secrets only from environment; HTTPS/HSTS/secure cookies enforced when `DEBUG=False`.
+## What an administrator still has to decide (nothing is invented)
+- **Cost rates** (Dashboard → Cost rates): the system ships no real prices. Every rate needs a source and effective date.
+- **Payment products and prices** (Dashboard → Products).
+- **Gateway credentials**: `ESEWA_*` / `KHALTI_SECRET_KEY` for real payments; `AI_*` for the AI chatbot; `EMAIL_*` for real email.
+- The seeded municipality list is partial (well-known urban municipalities). Districts are complete (77).
+
+## Security summary
+Roles enforced on the server · object-level permissions · mass-assignment safe serializers · uploads validated by type, size, content and pixel count · private documents only via an authenticated endpoint · throttling (login, chatbot, downloads, webhooks) with proxy-safe client identification · payment success accepted only after server-to-server gateway verification · no card data stored · secrets only from the environment · the server refuses to start in production with a weak `SECRET_KEY`/wildcard hosts · HTTPS/HSTS/secure cookies when `DEBUG=False`. Details: `../docs/SECURITY_REPORT.md`.
 
 ## Not in git
-`.env`, `db.sqlite3`, `media/`, `private_media/`, `venv/` are in `.gitignore`.
+`.env`, `db.sqlite3`, `media/`, `private_media/`, `venv/`, `staticfiles/`.
 
 ## Known limitations
-Districts/municipalities are plain text (no Nepal location table yet). Email notifications are off by default (console email backend until SMTP is configured). Only a sandbox payment provider exists; eSewa/Khalti adapters are future work (`apps/payments/providers/`). Recommendations are rule-based by design (replaceable engine).
+See `../docs/COMPLETION_REPORT.md` → "Remaining limitations". Headlines: live payments and live AI/SMTP are implemented but unverified without real credentials; the eSewa signature in particular must be confirmed against eSewa's test server (`check_payment_gateways`, then one test checkout); recommendations are rule-based by design.
 
 ## Frontend
-The React app lives in `../frontend` (see its README). In development it proxies `/api` and `/media` to this server; for a separately hosted frontend add its URL to `CORS_ALLOWED_ORIGINS`.
+`../frontend` (see its README). In development it proxies `/api` and `/media` to this server; for a separately hosted frontend add its URL to `CORS_ALLOWED_ORIGINS`.

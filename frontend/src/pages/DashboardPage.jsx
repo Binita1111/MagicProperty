@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import * as api from "../lib/api";
@@ -7,22 +6,17 @@ import { useAsync } from "../lib/useAsync";
 import { useSeo } from "../lib/seo";
 import { useAuth } from "../components/AuthProvider";
 import FeedCard from "../components/FeedCard";
-import { Empty, Notice, SkeletonCard, StatusPill } from "../components/bits";
+import { Async, Empty, Notice, StatusPill } from "../components/bits";
 import { useUI } from "../components/UIProvider";
+import { CategoriesPanel, DocCategoriesPanel, OverviewPanel, PaymentsAdminPanel, ProductsPanel, RatesPanel, ReviewsPanel, StageTemplatesPanel, UsersPanel } from "./AdminPanels";
 
-function Async({ state, children, empty }) {
-  if (state.loading && !state.data) return <div className="space-y-3"><SkeletonCard /></div>;
-  if (state.error && !state.data) return <Notice kind="error">{state.error} <button className="underline" onClick={state.reload}>Retry</button></Notice>;
-  if (Array.isArray(state.data) && state.data.length === 0) return empty;
-  return children(state.data);
-}
 
 const Row = ({ children }) => <li className="card p-4 text-sm">{children}</li>;
 
 // ---------------------------------------------------------------- my listings
 function Listings() {
   const { user, provider, canPostProperty, canPostService } = useAuth();
-  const { toast, openCreate, version } = useUI();
+  const { toast, openCreate, openEdit, confirm, version } = useUI();
   const props = useAsync(api.myProperties, [version], { enabled: canPostProperty });
   const svcs = useAsync(api.myListings, [version, provider?.id], { enabled: canPostService && !!provider });
 
@@ -39,7 +33,7 @@ function Listings() {
         <section aria-label="My properties" className="space-y-3">
           <div className="flex items-center justify-between"><h2 className="font-extrabold">My properties</h2>
             <button className="btn btn-primary" onClick={() => openCreate("property")}>＋ Add property</button></div>
-          <Async state={props} empty={<Empty icon="🏠" title="No properties yet">Add your first listing — once the required details are valid, buyers can see it right away.</Empty>}>
+          <Async state={props} empty={<Empty icon="🏠" title="No properties yet">Add your first listing — an administrator approves it before buyers see it.</Empty>}>
             {(xs) => (
               <ul className="space-y-3">
                 {xs.map((p) => (
@@ -52,7 +46,14 @@ function Listings() {
                     <div className="mt-2 flex flex-wrap gap-2">
                       {p.status === "approved" && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "sold"), "Marked sold")}>Mark sold</button>}
                       {(p.status === "approved" || p.status === "pending") && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "inactive"), "Deactivated")}>Deactivate</button>}
-                      {p.status === "inactive" && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "approved"), "Property published again")}>Resubmit</button>}
+                      {p.status === "inactive" && <button className="btn border border-line" onClick={() => act(() => api.setPropertyStatus(p.id, "pending"), "Resubmitted for approval")}>Resubmit</button>}
+                      <button className="btn border border-line" onClick={() => openEdit(p)}>Edit</button>
+                      {p.status !== "inactive" && (
+                        <button className="btn border border-line text-red-700" onClick={async () => {
+                          if (await confirm({ title: `Remove “${p.title}”?`, body: "It disappears from public view and is kept as inactive. You can resubmit it later.", confirmLabel: "Remove listing", danger: true }))
+                            act(() => api.deleteProperty(p.id), "Listing removed");
+                        }}>Remove</button>
+                      )}
                     </div>
                   </Row>
                 ))}
@@ -199,21 +200,40 @@ function Saved() {
   const state = useAsync(api.getFavorites, []);
   return (
     <Async state={state} empty={<Empty icon="☆" title="Nothing saved yet">Tap “Save” on a property to keep it here.</Empty>}>
-      {(xs) => (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {xs.map((p) => (
-            <FeedCard key={p.id} card={{ ...p, liked: true }} />
-          ))}
-        </div>
-      )}
+      {(xs) => <div className="space-y-4">{xs.map((p) => <FeedCard key={p.id} card={{ ...p, liked: true }} />)}</div>}
     </Async>
   );
 }
 
 // ---------------------------------------------------------------- account
+/** Reminder shown until the user opens the link we emailed them. Not required to use the site. */
+function VerifyBanner() {
+  const { user } = useAuth();
+  const { toast } = useUI();
+  const [busy, setBusy] = useState(false);
+  if (!user || user.email_verified !== false) return null;
+  async function resend() {
+    setBusy(true);
+    try { await api.resendVerification(); toast(`Confirmation link sent to ${user.email}`); } catch (x) { toast(x.message); } finally { setBusy(false); }
+  }
+  return (
+    <Notice>
+      <span className="font-semibold">Please confirm your email address.</span> We sent a link to {user.email}.{" "}
+      <button type="button" className="font-semibold underline disabled:opacity-60" disabled={busy} onClick={resend}>{busy ? "Sending…" : "Send it again"}</button>
+    </Notice>
+  );
+}
+
 function Account() {
   const { user, refreshUser } = useAuth();
   const { toast } = useUI();
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailOn, setEmailOn] = useState(user.email_notifications !== false); // flips instantly; reverts if the server refuses
+  async function toggleEmails(on) {
+    setEmailOn(on); setEmailBusy(true);
+    try { await api.updateMe({ email_notifications: on }); await refreshUser(); toast(on ? "Notification emails turned on" : "Notification emails turned off"); }
+    catch (x) { setEmailOn(!on); toast(x.message); } finally { setEmailBusy(false); }
+  }
   const [v, setV] = useState({ first_name: user.first_name, last_name: user.last_name, phone: user.phone, district: user.profile?.district ?? "", address: user.profile?.address ?? "", bio: user.profile?.bio ?? "" });
   const [pw, setPw] = useState({ old_password: "", new_password: "" });
   const [errs, setErrs] = useState({});
@@ -246,6 +266,14 @@ function Account() {
         {f("address", "Address")}{f("bio", "About you")}
         <button className="btn btn-primary">Save</button>
       </form>
+      <section className="card space-y-3 p-5" aria-label="Email settings">
+        <h2 className="font-extrabold">Email</h2>
+        <p className="text-sm">{user.email} · {user.email_verified ? <span className="font-semibold text-ok">✔ confirmed</span> : <span className="font-semibold text-warn">not confirmed yet</span>}</p>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={emailOn} disabled={emailBusy} onChange={(e) => toggleEmails(e.target.checked)} />
+          <span>Email me about inquiries, approvals, payments and project updates.<br /><span className="text-xs text-muted">Security emails (password changes, email confirmation) are always sent.</span></span>
+        </label>
+      </section>
       <form onSubmit={changePw} className="card space-y-3 p-5">
         <h2 className="font-extrabold">Change password</h2>
         {pwErr && <Notice kind="error">{pwErr}</Notice>}
@@ -260,15 +288,15 @@ function Account() {
 
 // ---------------------------------------------------------------- admin moderation
 function Moderation() {
-  const { toast, version } = useUI();
+  const { toast, version, ask } = useUI();
   const props = useAsync(api.pendingProperties, [version]);
   const provs = useAsync(api.unverifiedProviders, [version]);
   async function run(fn, ok) {
     try { await fn(); toast(ok); props.reload(); provs.reload(); } catch (e) { toast(e.fieldErrors?.reason || e.message); }
   }
-  function reject(p) {
-    const reason = window.prompt(`Reason for rejecting “${p.title}”?`);
-    if (reason?.trim()) run(() => api.rejectProperty(p.id, reason.trim()), "Property rejected");
+  async function reject(p) {
+    const reason = await ask({ title: `Reject “${p.title}”?`, body: "The owner sees this reason and can edit and resubmit.", label: "Reason for rejection", confirmLabel: "Reject listing", danger: true });
+    if (reason) run(() => api.rejectProperty(p.id, reason), "Property rejected");
   }
   return (
     <div className="space-y-6">
@@ -302,17 +330,27 @@ function Moderation() {
 const TABS = [
   ["listings", "My listings"], ["inquiries", "Inquiries"], ["requests", "Service requests"], ["saved", "Saved"], ["account", "Account"],
 ];
+const ADMIN_TABS = [
+  ["overview", "Overview"], ["moderation", "Moderation"], ["users", "Users"], ["reviews", "Reviews"], ["categories", "Categories"],
+  ["doc-categories", "Doc categories"], ["rates", "Cost rates"], ["stage-templates", "Stage templates"], ["products", "Products"], ["all-payments", "Payments"],
+];
+const VIEWS = {
+  listings: Listings, inquiries: Inquiries, requests: Requests, saved: Saved, account: Account, moderation: Moderation,
+  overview: OverviewPanel, users: UsersPanel, reviews: ReviewsPanel, categories: CategoriesPanel, "doc-categories": DocCategoriesPanel,
+  rates: RatesPanel, "stage-templates": StageTemplatesPanel, products: ProductsPanel, "all-payments": PaymentsAdminPanel,
+};
 
 export default function DashboardPage() {
   const { tab = "listings" } = useParams();
   const { user, isAdmin } = useAuth();
   useSeo({ title: "Dashboard", path: "/dashboard", robots: "noindex, nofollow" });
-  const tabs = isAdmin ? [...TABS, ["moderation", "Moderation"]] : TABS;
+  const tabs = isAdmin ? [...TABS, ...ADMIN_TABS] : TABS;
   if (!tabs.some(([k]) => k === tab)) return <Navigate to="/dashboard" replace />;
-  const View = { listings: Listings, inquiries: Inquiries, requests: Requests, saved: Saved, account: Account, moderation: Moderation }[tab];
+  const View = VIEWS[tab];
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-4 py-5">
+    <div className={`mx-auto ${isAdmin ? "max-w-6xl" : "max-w-4xl"} space-y-4 px-4 py-5`}>
       <h1 className="text-2xl font-extrabold">Hello, {user.first_name || user.email.split("@")[0]}</h1>
+      <VerifyBanner />
       <nav aria-label="Dashboard" className="-mx-4 overflow-x-auto px-4">
         <ul className="flex gap-2">
           {tabs.map(([k, l]) => (

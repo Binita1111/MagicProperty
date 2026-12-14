@@ -24,6 +24,10 @@ class Message(models.Model):
     is_fallback = models.BooleanField(default=False)
     # Real platform records the answer is based on, e.g. [{"type": "property", "id": 4, "title": "..."}]
     references = models.JSONField(default=list, blank=True)
+    # Usage tracking for AI answers (blank/NULL for user messages and fallback answers)
+    ai_model = models.CharField(max_length=100, blank=True)
+    input_tokens = models.PositiveIntegerField(null=True, blank=True)
+    output_tokens = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

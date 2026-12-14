@@ -17,6 +17,8 @@ class BaseAPITest(APITestCase):
         return c
 
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()  # rate-limit counters and the AI circuit breaker live in the cache: never let one test throttle another
         self.seller = self.make_user("seller@x.com", "seller")
         self.seller2 = self.make_user("seller2@x.com", "seller")
         self.buyer = self.make_user("buyer@x.com", "buyer")

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TYPE_META } from "../lib/meta";
 import { FEED_TYPES } from "../lib/types";
 import { createFields, validate } from "../lib/fields";
-import { createListing, getCategories } from "../lib/api";
+import { createListing, getCategories, getPropertyRaw, updateProperty } from "../lib/api";
 import { useAuth } from "./AuthProvider";
 import PhotoDrop from "./PhotoDrop";
+import { useLocations } from "../lib/useLocations";
 
 function Input({ f, value, error, onChange }) {
   const id = `f-${f.name}`;
@@ -35,13 +36,17 @@ function Input({ f, value, error, onChange }) {
   );
 }
 
-export default function CreateModal({ initialType, onClose, onCreated }) {
+export default function CreateModal({ initialType, onClose, onCreated, editing = null }) {
   const { provider, canPostProperty, canPostService, refreshProvider } = useAuth();
   const [type, setType] = useState(initialType);
   const [values, setValues] = useState({});
   const [errors, setErrors] = useState({});
-  const [photo, setPhoto] = useState(null);
+  const [photos, setPhotos] = useState([]);
+  const [existingImages, setExistingImages] = useState([]);
+  const [removedIds, setRemovedIds] = useState([]);
+  const [loadingRecord, setLoadingRecord] = useState(!!editing);
   const [cats, setCats] = useState([]);
+  const [catState, setCatState] = useState("loading"); // loading | ready | error
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState(null);
   const panel = useRef(null);
@@ -53,9 +58,40 @@ export default function CreateModal({ initialType, onClose, onCreated }) {
     t === "property" ? canPostProperty : canPostService && (t !== "service" || provider) && (t !== "professional" || !provider)),
   [canPostProperty, canPostService, provider]);
 
-  const fields = useMemo(() => createFields(type, cats), [type, cats]);
+  const loc = useLocations();
+  // district suggestions come from the backend; area suggestions follow the district the user typed (free text is still accepted)
+  const fields = useMemo(() => createFields(type, cats, loc.districts).map((f) => (f.name === "municipality" ? { ...f, list: loc.municipalitiesFor(values.district) } : f)),
+    [type, cats, loc, values.district]);
 
-  useEffect(() => { getCategories().then(setCats).catch(() => setCats([])); }, []);
+  const loadCategories = () => {
+    setCatState("loading");
+    getCategories()
+      .then((c) => { setCats(c); setCatState("ready"); })
+      .catch(() => { setCats([]); setCatState("error"); });
+  };
+  useEffect(loadCategories, []);
+
+  // edit mode: load the full record (the card does not carry image ids or raw field values)
+  useEffect(() => {
+    if (!editing) return;
+    let live = true;
+    getPropertyRaw(editing.id)
+      .then((p) => {
+        if (!live) return;
+        const v = {};
+        for (const k of ["title", "price", "district", "municipality", "ward", "address", "bedrooms", "bathrooms",
+          "land_area", "area_unit", "building_area", "ownership_type", "latitude", "longitude", "description", "province"]) {
+          if (p[k] !== null && p[k] !== undefined) v[k] = String(p[k]);
+        }
+        v.category = String(p.category);
+        v.features = (p.features ?? []).join(", ");
+        setValues(v);
+        setExistingImages(p.images ?? []);
+      })
+      .catch((e) => setFormError(e.message || "Could not load this listing."))
+      .finally(() => live && setLoadingRecord(false));
+    return () => { live = false; };
+  }, [editing]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") closeRef.current(); };
@@ -83,9 +119,11 @@ export default function CreateModal({ initialType, onClose, onCreated }) {
     setSaving(true);
     setFormError(null);
     try {
-      const { card, photoError } = await createListing(type, merged, photo);
+      const { card, photoError } = editing
+        ? await updateProperty(editing.id, merged, photos, removedIds)
+        : await createListing(type, merged, photos);
       if (type === "professional") await refreshProvider();
-      onCreated(card, photoError ? `${card.code} saved, but the photo failed: ${photoError}` : undefined);
+      onCreated(card, photoError ? `${card.code} saved, but a photo failed: ${photoError}` : undefined);
     } catch (err) {
       setErrors(err?.fieldErrors ?? {});
       setFormError(err?.message || "Could not post. Please try again.");
@@ -100,14 +138,14 @@ export default function CreateModal({ initialType, onClose, onCreated }) {
         className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <h2 id="create-title" className="text-lg font-extrabold">
-            {type === "professional" ? "Create your professional profile" : `Create ${TYPE_META[type].label.toLowerCase()}`}
+            {editing ? "Edit property" : type === "professional" ? "Create your professional profile" : `Create ${TYPE_META[type].label.toLowerCase()}`}
           </h2>
           <button onClick={onClose} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-canvas text-muted hover:text-ink" aria-label="Close">✕</button>
         </div>
 
         <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
           <div className="space-y-5 overflow-y-auto px-5 py-4">
-            {allowed.length > 1 && (
+            {!editing && allowed.length > 1 && (
               <fieldset>
                 <legend className="label">What would you like to add?</legend>
                 <div className="flex flex-wrap gap-1.5">
@@ -128,7 +166,23 @@ export default function CreateModal({ initialType, onClose, onCreated }) {
             )}
             {type === "property" && (
               <p className="rounded-lg bg-brand-50 p-3 text-xs leading-relaxed text-brand">
-                New properties are reviewed by an administrator before buyers can see them.
+                {editing
+                  ? "Saving changes sends this listing back to an administrator for review before buyers see the update."
+                  : "New properties are reviewed by an administrator before buyers can see them."}
+              </p>
+            )}
+            {loadingRecord && <p className="text-sm text-muted" role="status">Loading your listing…</p>}
+            {catState === "loading" && <p className="text-xs text-muted" role="status">Loading categories…</p>}
+            {catState === "error" && (
+              <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                Could not load the category list.{" "}
+                <button type="button" className="font-semibold underline" onClick={loadCategories}>Try again</button>
+              </p>
+            )}
+            {catState === "ready" && fields.some((f) => f.name === "category" && f.options.length === 0) && (
+              <p role="alert" className="rounded-lg bg-[#fbf0dc] p-3 text-sm text-warn">
+                No categories are set up yet, so the type list is empty. An administrator needs to add them
+                (Dashboard → Categories, or run <code>python manage.py seed_categories</code>).
               </p>
             )}
 
@@ -144,8 +198,14 @@ export default function CreateModal({ initialType, onClose, onCreated }) {
 
             {type === "property" && (
               <div>
-                <span className="label">Photo</span>
-                <PhotoDrop file={photo} onChange={setPhoto} />
+                <span className="label">Photos</span>
+                <PhotoDrop
+                  files={photos}
+                  onChange={setPhotos}
+                  existing={existingImages}
+                  removedIds={removedIds}
+                  onRemoveExisting={(id) => setRemovedIds((r) => [...r, id])}
+                />
                 {errors.image && <p className="mt-1 text-xs font-medium text-red-700">{errors.image}</p>}
               </div>
             )}
@@ -155,8 +215,8 @@ export default function CreateModal({ initialType, onClose, onCreated }) {
 
           <div className="flex justify-end gap-2 border-t border-line bg-white px-5 py-3">
             <button type="button" onClick={onClose} className="btn btn-ghost">Cancel</button>
-            <button type="submit" disabled={saving} className="btn btn-primary min-w-24 disabled:opacity-60">
-              {saving ? "Posting…" : type === "professional" ? "Create profile" : "Post"}
+            <button type="submit" disabled={saving || loadingRecord} className="btn btn-primary min-w-24 disabled:opacity-60">
+              {saving ? (editing ? "Saving…" : "Posting…") : editing ? "Save changes" : type === "professional" ? "Create profile" : "Post"}
             </button>
           </div>
         </form>
