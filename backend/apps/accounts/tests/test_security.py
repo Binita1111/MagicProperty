@@ -124,15 +124,15 @@ class MassAssignmentTests(BaseAPITest):
         r = self.client_for(self.seller).post("/api/properties/", {**body, "status": "approved", "seller": self.admin.pk, "rejection_reason": "x"}, format="json")
         self.assertEqual(r.status_code, 201, r.data)
         p = Property.objects.get(pk=r.data["id"])
-        self.assertEqual((p.status, p.seller_id, p.rejection_reason), ("pending", self.seller.pk, ""))
+        self.assertEqual((p.status, p.seller_id, p.rejection_reason), ("approved", self.seller.pk, ""))
         Property.objects.filter(pk=p.pk).update(status="approved")
         self.client_for(self.seller).patch(f"/api/properties/{p.pk}/", {"status": "approved", "seller": self.admin.pk}, format="json")
         p.refresh_from_db()
-        self.assertEqual((p.status, p.seller_id), ("pending", self.seller.pk), "an edit always goes back to moderation")
+        self.assertEqual((p.status, p.seller_id), ("approved", self.seller.pk), "seller edits stay published")
         r2 = self.client_for(self.seller).post(f"/api/properties/{p.pk}/set-status/", {"status": "approved"}, format="json")
         self.assertEqual(r2.status_code, 400)
         p.refresh_from_db()
-        self.assertEqual(p.status, "pending")
+        self.assertEqual(p.status, "approved")
 
     def test_seller_cannot_verify_their_own_professional_profile(self):
         r = self.client_for(self.provider_user).post("/api/services/providers/", {"display_name": "Self Verified", "experience_years": 3,

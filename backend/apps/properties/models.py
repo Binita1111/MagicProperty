@@ -49,7 +49,7 @@ class Property(models.Model):
     features = models.JSONField(default=list, blank=True,
                                 help_text="List of short feature tags, e.g. [\"parking\", \"garden\"]")
     ownership_type = models.CharField(max_length=10, choices=Ownership.choices, default=Ownership.PRIVATE)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.APPROVED, db_index=True)
     rejection_reason = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

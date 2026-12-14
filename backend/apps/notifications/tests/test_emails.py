@@ -195,41 +195,40 @@ class AdminAlertTests(BaseAPITest):
     def create(self):
         return self.client_for(self.seller).post("/api/properties/", self.property_payload(), format="json")
 
-    def test_new_pending_property_alerts_every_active_administrator(self):
-        pid = self.create().data["id"]
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["admin2@x.com", "admin@x.com"])
-        self.assertIn("/dashboard/moderation", mail.outbox[0].body)
-        for a in (self.admin, self.admin2):
-            self.assertTrue(Notification.objects.filter(user=a, related_type="moderation", related_id=pid).exists())
-        self.assertFalse(Notification.objects.filter(user=self.gone).exists())
+    def test_new_property_is_published_without_admin_approval_alerts(self):
+        response = self.create()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["status"], "approved")
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(Notification.objects.filter(user__role="admin", related_type="moderation").exists())
 
-    def test_editing_a_live_listing_alerts_but_editing_a_pending_one_does_not_repeat(self):
-        pid = self.create().data["id"]
-        Property.objects.filter(pk=pid).update(status="approved")
+    def test_editing_a_live_listing_keeps_it_published_without_admin_alerts(self):
+        response = self.create()
+        pid = response.data["id"]
         mail.outbox.clear()
-        self.client_for(self.seller).patch(f"/api/properties/{pid}/", {"title": "Edited"}, format="json")
-        self.assertEqual(len(mail.outbox), 2, "approved -> pending again: admins must review")
-        mail.outbox.clear()
-        self.client_for(self.seller).patch(f"/api/properties/{pid}/", {"title": "Edited twice"}, format="json")
-        self.assertEqual(len(mail.outbox), 0, "already waiting in the queue")
+        edited = self.client_for(self.seller).patch(f"/api/properties/{pid}/", {"title": "Edited"}, format="json")
+        self.assertEqual((edited.status_code, edited.data["status"]), (200, "approved"))
+        self.assertEqual(mail.outbox, [])
+        edited_again = self.client_for(self.seller).patch(f"/api/properties/{pid}/", {"title": "Edited twice"}, format="json")
+        self.assertEqual((edited_again.status_code, edited_again.data["status"]), (200, "approved"))
+        self.assertEqual(mail.outbox, [])
 
-    def test_resubmission_and_new_professional_profiles_alert_administrators(self):
-        pid = self.create().data["id"]
-        Property.objects.filter(pk=pid).update(status="inactive")
-        mail.outbox.clear()
-        self.client_for(self.seller).post(f"/api/properties/{pid}/set-status/", {"status": "pending"}, format="json")
-        self.assertEqual(len(mail.outbox), 2)
-        mail.outbox.clear()
-        r = self.client_for(self.provider_user).post("/api/services/providers/", {"display_name": "Himal Builders", "experience_years": 5, "categories": [self.mason.pk]}, format="json")
-        self.assertEqual(r.status_code, 201, r.data)
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertIn("Himal Builders", mail.outbox[0].body)
+    def test_professional_profiles_are_published_without_approval_alerts(self):
+        response = self.client_for(self.provider_user).post(
+            "/api/services/providers/",
+            {"display_name": "Himal Builders", "experience_years": 5, "categories": [self.mason.pk]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertFalse(response.data["is_verified"])
+        self.assertEqual(APIClient().get("/api/services/providers/").data["count"], 1)
+        self.assertEqual(mail.outbox, [])
 
-    def test_an_administrator_can_opt_out_of_alert_emails(self):
+    def test_admin_email_preferences_do_not_affect_automatic_publication(self):
         User.objects.filter(pk=self.admin2.pk).update(email_notifications=False)
         self.create()
-        self.assertEqual([m.to[0] for m in mail.outbox], ["admin@x.com"])
-        self.assertTrue(Notification.objects.filter(user=self.admin2).exists())
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(Notification.objects.filter(user__role="admin", related_type="moderation").exists())
 
 
 class CheckEmailCommandTests(BaseAPITest):

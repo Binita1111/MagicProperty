@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from apps.accounts.models import log_action
 from apps.accounts.permissions import IsPlatformAdmin
 from apps.notifications.models import Notification
-from apps.notifications.services import notify, notify_admins
+from apps.notifications.services import notify
 
 from .filters import PropertyFilter
 from .models import FavoriteProperty, Property, PropertyImage
@@ -44,18 +44,17 @@ class PropertyViewSet(viewsets.ModelViewSet):
         return qs.filter(public)
 
     def perform_create(self, serializer):
-        prop = serializer.save(seller=self.request.user)  # seller comes from the token, not the request body
-        notify_admins(Notification.Kind.SYSTEM, "New property awaiting approval", f'"{prop.title}" was submitted for review.', related=("moderation", prop.pk))
+        # Publish immediately after validation. Seller identity and status are
+        # controlled by the server, never by the submitted request body.
+        serializer.save(seller=self.request.user, status=Property.Status.APPROVED)
 
     def perform_update(self, serializer):
-        # Edits by a seller go back to moderation so approved text can't be swapped out unseen.
+        # Seller edits remain published automatically. Inactive listings stay inactive.
         extra = {}
-        was_pending = serializer.instance.status == Property.Status.PENDING
-        if not self.request.user.is_platform_admin:
-            extra["status"] = Property.Status.PENDING
-        prop = serializer.save(**extra)
-        if extra and not was_pending:  # an edit sent a live/rejected listing back to moderation
-            notify_admins(Notification.Kind.SYSTEM, "Property edited: review needed", f'"{prop.title}" was edited and needs approval again.', related=("moderation", prop.pk))
+        if not self.request.user.is_platform_admin and serializer.instance.status != Property.Status.INACTIVE:
+            extra["status"] = Property.Status.APPROVED
+            extra["rejection_reason"] = ""
+        serializer.save(**extra)
 
     def perform_destroy(self, instance):
         # Deactivate rather than erase, so inquiries/history stay consistent.
@@ -90,8 +89,6 @@ class PropertyViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Only approved listings can be marked sold.")
         prop.status = s.validated_data["status"]
         prop.save(update_fields=["status"])
-        if prop.status == Property.Status.PENDING:  # resubmitted by the seller
-            notify_admins(Notification.Kind.SYSTEM, "Property resubmitted for approval", f'"{prop.title}" is waiting for review.', related=("moderation", prop.pk))
         return Response(PropertySerializer(prop, context={"request": request}).data)
 
     # ---- admin actions ----

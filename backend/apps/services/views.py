@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from apps.accounts.models import log_action
 from apps.accounts.permissions import IsPlatformAdmin, IsProvider
 from apps.notifications.models import Notification
-from apps.notifications.services import notify, notify_admins
+from apps.notifications.services import notify
 
 from .filters import ListingFilter, ProviderFilter
 from .models import ServiceListing, ServiceProvider, ServiceRequest
@@ -52,8 +52,9 @@ class ProviderViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if ServiceProvider.objects.filter(user=self.request.user).exists():
             raise ValidationError("You already have a professional profile.")
-        provider = serializer.save(user=self.request.user)
-        notify_admins(Notification.Kind.SYSTEM, "New professional awaiting verification", f'"{provider.display_name}" created a profile.', related=("moderation", provider.pk))
+        # Professional profiles are published immediately. is_verified remains
+        # a separate trust indicator and is not automatically granted.
+        serializer.save(user=self.request.user)
 
     @action(detail=True, methods=["post"])
     def verify(self, request, pk=None):
@@ -87,7 +88,8 @@ class ListingViewSet(viewsets.ModelViewSet):
         provider = ServiceProvider.objects.filter(user=self.request.user).first()
         if not provider:
             raise ValidationError("Create your professional profile first.")
-        serializer.save(provider=provider)
+        # New service listings are published immediately after validation.
+        serializer.save(provider=provider, is_active=True)
 
 
 class ServiceRequestViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,

@@ -82,7 +82,7 @@ class PropertySerializer(serializers.ModelSerializer):
 
 
 class SellerStatusSerializer(serializers.Serializer):
-    status = serializers.ChoiceField(choices=["sold", "inactive", "pending"])
+    status = serializers.ChoiceField(choices=["sold", "inactive"])
 
 
 class RejectSerializer(serializers.Serializer):

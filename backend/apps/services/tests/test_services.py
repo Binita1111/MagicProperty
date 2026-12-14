@@ -13,7 +13,8 @@ class ServiceTests(BaseAPITest):
     def test_provider_profile_rules(self):
         r = self.make_profile(is_verified=True)
         self.assertEqual(r.status_code, 201)
-        self.assertFalse(r.data["is_verified"])
+        self.assertFalse(r.data["is_verified"])  # verification is separate from publication
+        self.assertEqual(APIClient().get("/api/services/providers/").data["count"], 1)
         self.assertEqual(self.make_profile().status_code, 400)  # one profile per user
         self.assertEqual(self.make_profile(self.buyer).status_code, 403)
         self.assertEqual(self.make_profile(self.seller).status_code, 403)
@@ -100,8 +101,15 @@ class ServiceTests(BaseAPITest):
     def test_listing_and_request_flow(self):
         self.make_profile()
         pc = self.client_for(self.provider_user)
-        r = pc.post("/api/services/listings/", {"category": self.mason.id, "title": "Brick work", "price_from": "1500"}, format="json")
+        r = pc.post("/api/services/listings/", {
+            "category": self.mason.id,
+            "title": "Brick work",
+            "price_from": "1500",
+            "is_active": False,
+        }, format="json")
         self.assertEqual(r.status_code, 201)
+        self.assertTrue(r.data["is_active"], "new service listings are published automatically")
+        self.assertEqual(APIClient().get("/api/services/listings/").data["count"], 1)
         lid = r.data["id"]
         self.assertEqual(self.client_for(self.buyer).post("/api/services/listings/", {"category": self.mason.id, "title": "x"}, format="json").status_code, 403)
         b = self.client_for(self.buyer)

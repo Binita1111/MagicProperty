@@ -18,10 +18,10 @@ class PropertyTests(BaseAPITest):
     def create(self, **kw):
         return self.client_for(self.seller).post("/api/properties/", self.property_payload(**kw), format="json")
 
-    def test_seller_can_create_and_status_forced_pending(self):
+    def test_seller_can_create_and_status_is_forced_approved(self):
         r = self.create(status="approved", seller=self.seller2.id)
         self.assertEqual(r.status_code, 201)
-        self.assertEqual(r.data["status"], "pending")
+        self.assertEqual(r.data["status"], "approved")
         self.assertEqual(r.data["seller"], self.seller.id)
 
     def test_buyer_and_anonymous_cannot_create(self):
@@ -33,16 +33,15 @@ class PropertyTests(BaseAPITest):
         self.assertEqual(self.create(category=self.mason.id).status_code, 400)
         self.assertEqual(self.create(title="").status_code, 400)
 
-    def test_pending_hidden_until_approved(self):
+    def test_new_property_is_public_immediately_without_admin_approval(self):
         pid = self.create().data["id"]
-        self.assertEqual(APIClient().get("/api/properties/").data["count"], 0)
-        self.assertEqual(APIClient().get(f"/api/properties/{pid}/").status_code, 404)
+        self.assertEqual(APIClient().get("/api/properties/").data["count"], 1)
+        self.assertEqual(APIClient().get(f"/api/properties/{pid}/").status_code, 200)
         self.assertEqual(self.client_for(self.seller).get(f"/api/properties/{pid}/").status_code, 200)
-        self.assertEqual(self.client_for(self.seller2).get(f"/api/properties/{pid}/").status_code, 404)
+        self.assertEqual(self.client_for(self.seller2).get(f"/api/properties/{pid}/").status_code, 200)
+        self.assertEqual(self.client_for(self.buyer).get(f"/api/properties/{pid}/").status_code, 200)
         self.assertEqual(self.client_for(self.buyer).post(f"/api/properties/{pid}/approve/").status_code, 403)
         self.assertEqual(self.client_for(self.seller).post(f"/api/properties/{pid}/approve/").status_code, 403)
-        self.assertEqual(self.client_for(self.admin).post(f"/api/properties/{pid}/approve/").status_code, 200)
-        self.assertEqual(APIClient().get("/api/properties/").data["count"], 1)
 
     def test_other_seller_cannot_edit_or_delete(self):
         pid = self.create().data["id"]
@@ -52,12 +51,12 @@ class PropertyTests(BaseAPITest):
         self.assertEqual(c2.delete(f"/api/properties/{pid}/").status_code, 403)
         self.assertEqual(Property.objects.get(pk=pid).title, "Nice house")
 
-    def test_owner_edit_resets_to_pending_and_delete_deactivates(self):
+    def test_owner_edit_stays_approved_and_delete_deactivates(self):
         pid = self.create().data["id"]
         self.client_for(self.admin).post(f"/api/properties/{pid}/approve/")
         c = self.client_for(self.seller)
         r = c.patch(f"/api/properties/{pid}/", {"price": "100"}, format="json")
-        self.assertEqual((r.status_code, r.data["status"]), (200, "pending"))
+        self.assertEqual((r.status_code, r.data["status"]), (200, "approved"))
         self.assertEqual(c.delete(f"/api/properties/{pid}/").status_code, 204)
         self.assertEqual(Property.objects.get(pk=pid).status, "inactive")
 
