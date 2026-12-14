@@ -7,20 +7,19 @@ const STAGES = [
     id: "P0",
     title: "Public foundation",
     description:
-      "The public-facing foundation of MagicProperty, introducing the platform and allowing interested people to connect with the project.",
+      "The public website and the basic ways to learn about and connect with MagicProperty.",
     items: [
       "Public MagicProperty website",
-      "Introduction to the marketplace and platform",
-      "Register-your-interest form",
+      "Platform introduction",
+      "Register your interest",
     ],
     status: "Available",
-    statusType: "available",
   },
   {
     id: "P1",
     title: "Core marketplace",
     description:
-      "The core marketplace brings property opportunities, services and professionals together so users can explore the real-estate ecosystem.",
+      "The main marketplace for discovering properties, services and professionals.",
     items: [
       "User registration and login",
       "Property listings and categories",
@@ -29,74 +28,70 @@ const STAGES = [
       "Role-based access and listing management",
     ],
     status: "Available",
-    statusType: "available",
   },
   {
     id: "P2",
     title: "Smart property tools",
     description:
-      "A future set of tools intended to help users estimate costs, search more effectively and organise property decisions.",
+      "Tools to support property searches, cost estimates and planning.",
     items: [
       "Construction cost estimator",
       "AI-assisted property search",
       "Saved searches and estimates",
     ],
     status: "Planned",
-    statusType: "planned",
   },
   {
     id: "P3",
     title: "Trust and knowledge",
     description:
-      "Resources and features intended to help users assess opportunities, understand property-related topics and make informed decisions.",
+      "More information and resources to help users evaluate property opportunities.",
     items: [
       "Property reviews and verification features",
       "Housing finance information and calculators",
       "Real-estate learning resources",
     ],
     status: "Planned",
-    statusType: "planned",
   },
   {
     id: "P4",
     title: "Connected community",
     description:
-      "Features intended to improve communication and make property discovery more accessible across different locations and languages.",
+      "Features to improve communication and make property discovery more accessible.",
     items: [
       "Community features and notifications",
       "Map-based property search",
       "Nepali-language AI assistance",
     ],
     status: "Planned",
-    statusType: "planned",
   },
   {
     id: "P5",
     title: "Asset management",
     description:
-      "Tools intended to help property owners organise their property information and keep track of ongoing responsibilities.",
+      "Tools to help property owners organise records and manage ongoing responsibilities.",
     items: [
       "Property records and document storage",
       "Rental and maintenance records",
       "Asset statements",
     ],
     status: "Planned",
-    statusType: "planned",
   },
   {
     id: "P6",
     title: "Growth and reinvestment",
     description:
-      "Long-term tools intended to help users understand their assets, review performance and consider future property decisions.",
+      "Long-term tools for reviewing property performance and planning future decisions.",
     items: [
       "Asset performance insights",
       "Long-term asset growth planning",
       "Reinvestment information and guidance",
     ],
     status: "Planned",
-    statusType: "planned",
   },
 ];
+
+const headingFont = "font-['Playfair_Display',Georgia,serif]";
 
 export default function RoadmapPage() {
   useSeo({
@@ -107,190 +102,160 @@ export default function RoadmapPage() {
   });
 
   return (
-    <main className="min-h-screen bg-[#f7f8f3] px-4 py-10 sm:py-14">
-      <div className="mx-auto max-w-6xl">
-        {/* Hero */}
-        <section className="overflow-hidden rounded-[28px] border border-[#e2e9df] bg-[#edf3e9] px-6 py-10 sm:px-10 sm:py-14">
-          <span className="inline-flex rounded-full border border-[#d5e2d2] bg-white/80 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#52765a]">
-            THE MAGICPROPERTY ROADMAP
-          </span>
+    <main className="min-h-screen bg-[#faf9f4] text-[#26342c] dark:bg-[#111b17] dark:text-[#e7eee8]">
+      {/* Hero */}
+      <section className="bg-[#315b45] px-5 py-16 text-white sm:py-20">
+        <div className="mx-auto max-w-6xl">
+          <p className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-[#dce8d9]">
+            MAGICPROPERTY / ROADMAP
+          </p>
 
-          <h1 className="mt-5 max-w-3xl font-serif text-4xl font-bold leading-tight text-[#263b2d] sm:text-5xl">
-            Building a better way to
-            <br />
-            <em className="font-normal text-[#557b5c]">
-              discover and grow assets.
-            </em>
+          <h1
+            className={`${headingFont} max-w-3xl text-4xl font-semibold leading-tight sm:text-5xl`}
+          >
+            Our development roadmap
           </h1>
 
-          <p className="mt-5 max-w-2xl text-sm leading-7 text-[#627064] sm:text-base">
-            MagicProperty is being developed as a connected real-estate
-            platform. It starts with a marketplace for properties, services
-            and professionals, with a longer-term direction towards property
-            knowledge, management and asset growth.
+          <p className="mt-5 max-w-2xl text-sm leading-7 text-[#d3ddd6] sm:text-base">
+            See what is available today and what we plan to build next for
+            the MagicProperty platform.
           </p>
 
           <Link
             to="/register-interest"
-            className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#315c3b] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#254a2e]"
+            className="mt-7 inline-flex items-center gap-2 border-b border-[#dce8d9] pb-1 text-sm font-semibold text-white transition hover:text-[#dce8d9]"
           >
-            Register your interest <span>↗</span>
+            Register your interest <span aria-hidden="true">↗</span>
           </Link>
+        </div>
+      </section>
 
-          <div className="mt-9 flex flex-wrap gap-3">
-            <div className="rounded-xl border border-[#dce6d8] bg-white/80 px-4 py-3">
-              <span className="block text-xs text-[#7b897d]">
-                Current focus
-              </span>
-              <strong className="mt-1 block text-sm text-[#315c3b]">
-                Real-estate marketplace
-              </strong>
-            </div>
+      {/* Overview */}
+      <section className="px-5 py-12 sm:py-16">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col justify-between gap-6 border-b border-[#dfe6dc] pb-7 dark:border-[#34443a] sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#52745c] dark:text-[#a6c3aa]">
+                DEVELOPMENT PLAN
+              </p>
 
-            <div className="rounded-xl border border-[#dce6d8] bg-white/80 px-4 py-3">
-              <span className="block text-xs text-[#7b897d]">
-                Long-term direction
-              </span>
-              <strong className="mt-1 block text-sm text-[#315c3b]">
-                Asset growth and management
-              </strong>
-            </div>
-          </div>
-        </section>
-
-        {/* Roadmap introduction */}
-        <section className="mt-14">
-          <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#557b5c]">
-              DEVELOPMENT JOURNEY
-            </span>
-
-            <h2 className="mt-3 font-serif text-3xl font-bold text-[#263b2d] sm:text-4xl">
-              From marketplace to
-              <em className="text-[#557b5c]"> asset-growth platform.</em>
-            </h2>
-
-            <p className="mt-4 text-sm leading-7 text-[#68756a]">
-              This roadmap shows the current platform foundation and the
-              features being considered for future development. It describes
-              the product direction, not guaranteed release dates.
-            </p>
-          </div>
-
-          {/* Status explanation */}
-          <div className="mt-7 flex flex-wrap gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#d5e4d4] bg-[#eaf3e8] px-3 py-2 text-xs font-semibold text-[#315c3b]">
-              <span className="h-2 w-2 rounded-full bg-[#54845b]" />
-              Available in the current platform
-            </span>
-
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#e5e7dc] bg-white px-3 py-2 text-xs font-semibold text-[#777d61]">
-              <span className="h-2 w-2 rounded-full bg-[#a3a47b]" />
-              Planned for the future
-            </span>
-          </div>
-        </section>
-
-        {/* Roadmap stages */}
-        <section className="relative mt-9 space-y-5">
-          <div
-            aria-hidden="true"
-            className="absolute bottom-10 left-[23px] top-10 w-px bg-[#dce6d9] sm:left-[27px]"
-          />
-
-          {STAGES.map((stage) => {
-            const available = stage.statusType === "available";
-
-            return (
-              <article
-                key={stage.id}
-                className="relative grid gap-4 rounded-2xl border border-[#e3e9df] bg-white p-5 shadow-[0_3px_14px_rgba(38,59,45,0.04)] transition hover:border-[#cbdcc8] sm:grid-cols-[56px_minmax(0,1fr)] sm:gap-5 sm:p-6"
+              <h2
+                className={`${headingFont} mt-3 text-3xl font-semibold sm:text-4xl`}
               >
-                {/* Stage number */}
-                <div
-                  className={`relative z-10 grid h-12 w-12 place-items-center rounded-full border-4 border-[#f7f8f3] text-xs font-extrabold shadow-sm sm:h-14 sm:w-14 ${
-                    available
-                      ? "bg-[#315c3b] text-white"
-                      : "bg-[#edf2e9] text-[#557b5c]"
-                  }`}
+                Platform stages
+              </h2>
+
+              <p className="mt-3 max-w-xl text-sm leading-6 text-[#68766c] dark:text-[#aab8ad]">
+                The roadmap outlines the current platform and its planned
+                development. Future features and timelines may change.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-5 text-xs text-[#68766c] dark:text-[#aab8ad]">
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#477c62]" />
+                Available
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#b4a879]" />
+                Planned
+              </span>
+            </div>
+          </div>
+
+          {/* Timeline */}
+          <div className="mt-8">
+            {STAGES.map((stage, index) => {
+              const available = stage.status === "Available";
+
+              return (
+                <article
+                  key={stage.id}
+                  className="grid gap-4 border-b border-[#e1e7de] py-7 dark:border-[#34443a] sm:grid-cols-[90px_minmax(0,1fr)] sm:gap-8"
                 >
-                  {stage.id}
-                </div>
-
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="text-lg font-bold text-[#263b2d] sm:text-xl">
-                      {stage.title}
-                    </h3>
-
+                  <div className="flex items-start gap-3 sm:block">
                     <span
-                      className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                      className={`inline-flex min-w-12 items-center justify-center px-2 py-1.5 text-xs font-bold ${
                         available
-                          ? "bg-[#eaf3e8] text-[#315c3b]"
-                          : "bg-[#f2f2e9] text-[#777d61]"
+                          ? "bg-[#e6efe6] text-[#315c43] dark:bg-[#263e31] dark:text-[#b8d6bd]"
+                          : "bg-[#f0eee5] text-[#827b5d] dark:bg-[#39372c] dark:text-[#d1c69a]"
                       }`}
                     >
-                      {stage.status}
+                      {stage.id}
+                    </span>
+
+                    <span className="pt-1 text-xs text-[#89948b] sm:mt-3 sm:block dark:text-[#91a196]">
+                      Phase {index}
                     </span>
                   </div>
 
-                  <p className="mt-2 max-w-3xl text-sm leading-6 text-[#68756a]">
-                    {stage.description}
-                  </p>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <h3 className="text-lg font-semibold text-[#263b30] dark:text-[#e7eee8] sm:text-xl">
+                        {stage.title}
+                      </h3>
 
-                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    {stage.items.map((item) => (
-                      <div
-                        key={item}
-                        className="flex items-start gap-2.5 rounded-xl bg-[#f7f8f3] px-3 py-3"
+                      <span
+                        className={`text-[11px] font-semibold ${
+                          available
+                            ? "text-[#477c62] dark:text-[#a6c3aa]"
+                            : "text-[#94865c] dark:text-[#cbbd8b]"
+                        }`}
                       >
-                        <span
-                          className={`mt-0.5 text-sm font-bold ${
-                            available
-                              ? "text-[#54845b]"
-                              : "text-[#9a9d7c]"
-                          }`}
+                        {stage.status}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68766c] dark:text-[#aab8ad]">
+                      {stage.description}
+                    </p>
+
+                    <ul className="mt-5 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                      {stage.items.map((item) => (
+                        <li
+                          key={item}
+                          className="flex items-start gap-3 text-sm leading-5 text-[#46564a] dark:text-[#c3cec5]"
                         >
-                          {available ? "✓" : "○"}
-                        </span>
-
-                        <span className="text-sm leading-5 text-[#46564a]">
+                          <span
+                            className={`mt-1 text-xs ${
+                              available
+                                ? "text-[#477c62]"
+                                : "text-[#a99b70]"
+                            }`}
+                          >
+                            {available ? "✓" : "—"}
+                          </span>
                           {item}
-                        </span>
-                      </div>
-                    ))}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                </div>
-              </article>
-            );
-          })}
-        </section>
-
-        {/* Closing section */}
-        <section className="mt-14 rounded-[24px] bg-[#315c3b] px-6 py-9 text-white sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-9">
-          <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#c9dec6]">
-              BE PART OF THE JOURNEY
-            </span>
-
-            <h2 className="mt-3 font-serif text-2xl font-bold sm:text-3xl">
-              Help shape the future of MagicProperty.
-            </h2>
-
-            <p className="mt-3 text-sm leading-6 text-[#e0eadf]">
-              Share your interests and ideas as the platform develops.
-              Your feedback can help inform future features and resources.
-            </p>
+                </article>
+              );
+            })}
           </div>
 
-          <Link
-            to="/register-interest"
-            className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#315c3b] transition hover:bg-[#edf3e9] sm:mt-0"
-          >
-            Register your interest <span>↗</span>
-          </Link>
-        </section>
-      </div>
+          {/* Closing */}
+          <div className="mt-12 flex flex-col justify-between gap-5 border-t border-[#dfe6dc] pt-8 dark:border-[#34443a] sm:flex-row sm:items-center">
+            <div>
+              <h2 className={`${headingFont} text-2xl font-semibold`}>
+                Have an idea for MagicProperty?
+              </h2>
+
+              <p className="mt-2 text-sm text-[#68766c] dark:text-[#aab8ad]">
+                Share your feedback and help us shape future development.
+              </p>
+            </div>
+
+            <Link
+              to="/register-interest"
+              className="inline-flex w-fit items-center gap-2 bg-[#315b45] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#244735] dark:bg-[#477c62] dark:hover:bg-[#56856d]"
+            >
+              Register your interest <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

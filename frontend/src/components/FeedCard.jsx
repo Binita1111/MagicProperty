@@ -148,13 +148,11 @@ function CardInformation({ card }) {
           {priceLabel(card)}
         </p>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {card.provider?.verified && (
-            <span className="rounded-full bg-[#eaf3e9] px-3 py-1.5 text-xs font-medium text-[#315c3b]">
-              Verified provider
-            </span>
-          )}
-        </div>
+        {card.provider?.verified && (
+          <span className="mt-3 inline-flex rounded-full bg-[#eaf3e9] px-3 py-1.5 text-xs font-medium text-[#315c3b]">
+            Verified provider
+          </span>
+        )}
       </>
     );
   }
@@ -238,7 +236,9 @@ function DetailedBody({ c }) {
       return (
         <div className="space-y-3">
           {locationLabel(c) && (
-            <p className="text-sm text-muted">📍 {locationLabel(c)}{c.address ? ` · ${c.address}` : ""}</p>
+            <p className="text-sm text-muted">
+              📍 {locationLabel(c)}{c.address ? ` · ${c.address}` : ""}
+            </p>
           )}
 
           {c.description && (
@@ -328,7 +328,11 @@ function DetailedBody({ c }) {
 
           <div className="flex flex-wrap gap-1.5">
             {(c.categories || [])
-              .concat((c.skills || []).filter((skill) => !(c.categories || []).includes(skill)))
+              .concat(
+                (c.skills || []).filter(
+                  (skill) => !(c.categories || []).includes(skill),
+                ),
+              )
               .map((skill) => (
                 <Chip key={skill}>{skill}</Chip>
               ))}
@@ -350,6 +354,16 @@ export default function FeedCard({ card, detailed = false }) {
   const meta = TYPE_META[card.type];
   const href = detailHref(card.type, card.id);
   const publisher = uploaderName(card);
+
+  // Profile destinations use the existing detail route conventions.
+  const profileHref =
+    card.type === "property" && card.owner?.id
+      ? detailHref("seller", card.owner.id)
+      : card.type === "service" && card.provider?.id
+        ? detailHref("professional", card.provider.id)
+        : card.type === "professional"
+          ? detailHref("professional", card.id)
+          : null;
 
   async function onSave() {
     if (!user) {
@@ -415,11 +429,13 @@ export default function FeedCard({ card, detailed = false }) {
           <DetailedBody c={card} />
         </div>
 
-        {card.type === "property" && card.status === "rejected" && card.rejection_reason && (
-          <p className="mx-4 mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
-            <b>Rejected:</b> {card.rejection_reason}
-          </p>
-        )}
+        {card.type === "property" &&
+          card.status === "rejected" &&
+          card.rejection_reason && (
+            <p className="mx-4 mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              <b>Rejected:</b> {card.rejection_reason}
+            </p>
+          )}
 
         {card.images?.length > 1 ? (
           <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
@@ -441,7 +457,11 @@ export default function FeedCard({ card, detailed = false }) {
             loading="lazy"
           />
         ) : (
-          <Placeholder type={card.type} caption={placeholderCaption(card)} tall />
+          <Placeholder
+            type={card.type}
+            caption={placeholderCaption(card)}
+            tall
+          />
         )}
 
         <footer className="flex items-center justify-between border-t border-line px-3 py-2">
@@ -454,7 +474,9 @@ export default function FeedCard({ card, detailed = false }) {
             >
               {saved ? "★ Saved" : "☆ Save"}
             </button>
-          ) : <span />}
+          ) : (
+            <span />
+          )}
 
           <button type="button" onClick={onShare} className="btn btn-ghost">
             ↗ Share
@@ -467,58 +489,91 @@ export default function FeedCard({ card, detailed = false }) {
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#e4e9e5] bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
       {/* Listing image */}
-      <Link
-        to={href}
-        className="relative block aspect-[1.48/1] overflow-hidden bg-[#edf2ed]"
-        aria-label={`View ${card.title}`}
-      >
-        {card.image_url ? (
-          <img
-            src={card.image_url}
-            alt={card.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]"
-          />
-        ) : (
-          <Placeholder
-            type={card.type}
-            caption={placeholderCaption(card)}
-          />
-        )}
+      <div className="relative block aspect-[1.48/1] overflow-hidden bg-[#edf2ed]">
+        <Link
+          to={href}
+          className="absolute inset-0 block"
+          aria-label={`View ${card.title}`}
+        >
+          {card.image_url ? (
+            <img
+              src={card.image_url}
+              alt={card.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]"
+            />
+          ) : (
+            <Placeholder
+              type={card.type}
+              caption={placeholderCaption(card)}
+            />
+          )}
 
-        {priceLabel(card) && (
-          <span className="absolute bottom-3 left-3 max-w-[85%] truncate rounded-full bg-[#d9f0ff] px-4 py-2 text-sm font-semibold text-[#17618a] shadow-sm">
-            {priceLabel(card)}
-          </span>
-        )}
+          {priceLabel(card) && (
+            <span className="absolute bottom-3 left-3 max-w-[85%] truncate rounded-full bg-[#d9f0ff] px-4 py-2 text-sm font-semibold text-[#17618a] shadow-sm">
+              {priceLabel(card)}
+            </span>
+          )}
+        </Link>
 
-        {card.status && (
-          <span className="absolute right-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold capitalize text-[#315c3b] shadow-sm">
-            {titleCase(card.status)}
-          </span>
-        )}
-      </Link>
+        {/* Save and Share replace the old status badge in the same position */}
+        <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
+          {card.type === "property" && (
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={busy}
+              aria-label={saved ? "Remove from saved" : "Save property"}
+              aria-pressed={saved}
+              className={`flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg shadow-sm transition hover:bg-white ${
+                saved
+                  ? "text-[#315c3b]"
+                  : "text-[#69736d] hover:text-[#315c3b]"
+              }`}
+            >
+              {saved ? "★" : "♡"}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onShare}
+            aria-label="Share listing"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg text-[#69736d] shadow-sm transition hover:bg-white hover:text-[#17618a]"
+          >
+            ↗
+          </button>
+        </div>
+      </div>
 
       {/* Listing information */}
       <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
         <CardInformation card={card} />
 
         <div className="mt-auto pt-5">
-          <div className="mb-4 border-t border-[#e3e7e4]" />
+          <div className="mb-3 border-t border-[#e3e7e4]" />
 
           <div className="flex min-w-0 items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar name={publisher} type={card.type} />
+            {profileHref ? (
+              <Link
+                to={profileHref}
+                className="flex min-w-0 items-center gap-2 transition hover:opacity-75"
+                aria-label={`View ${publisher}'s profile`}
+              >
+                <Avatar name={publisher} type={card.type} />
 
-              <div className="min-w-0">
-                <p className="text-[10px] uppercase tracking-wider text-[#8b9690]">
-                  {card.type === "professional" ? "Professional" : "Listed by"}
+                <p className="truncate text-sm font-semibold text-[#244d68]">
+                  {publisher}
                 </p>
+              </Link>
+            ) : (
+              <div className="flex min-w-0 items-center gap-2">
+                <Avatar name={publisher} type={card.type} />
                 <p className="truncate text-sm font-semibold text-[#244d68]">
                   {publisher}
                 </p>
               </div>
-            </div>
+            )}
 
             <Link
               to={href}
@@ -526,34 +581,6 @@ export default function FeedCard({ card, detailed = false }) {
             >
               View Details
             </Link>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between border-t border-[#edf0ed] pt-2">
-            {card.type === "property" ? (
-              <button
-                type="button"
-                onClick={onSave}
-                disabled={busy}
-                aria-pressed={saved}
-                className={`text-xs font-medium transition ${
-                  saved ? "text-[#315c3b]" : "text-[#7c8981] hover:text-[#315c3b]"
-                }`}
-              >
-                {saved ? "★ Saved" : "☆ Save"}
-              </button>
-            ) : (
-              <span className="text-xs text-[#8b9690]">
-                {meta.label}
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={onShare}
-              className="text-xs font-medium text-[#7c8981] transition hover:text-[#1595df]"
-            >
-              ↗ Share
-            </button>
           </div>
         </div>
       </div>

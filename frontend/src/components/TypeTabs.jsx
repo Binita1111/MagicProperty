@@ -10,6 +10,7 @@ export default function TypeTabs({
   q,
   onSelect,
   onSearch,
+  allowedTypes,
 }) {
   const [search, setSearch] = useState(q || "");
 
@@ -17,9 +18,19 @@ export default function TypeTabs({
     setSearch(q || "");
   }, [q]);
 
+  const visibleTypes = Array.isArray(allowedTypes)
+    ? FEED_TYPES.filter((type) => allowedTypes.includes(type))
+    : FEED_TYPES;
+
+  const showAll = !Array.isArray(allowedTypes) ||
+    visibleTypes.length > 1 ||
+    visibleTypes.length === FEED_TYPES.length;
+
   const tabs = [
-    { key: null, label: "All", count: counts?.all },
-    ...FEED_TYPES.map((type) => ({
+    ...(showAll
+      ? [{ key: null, label: "All", count: counts?.all }]
+      : []),
+    ...visibleTypes.map((type) => ({
       key: type,
       label: TYPE_META[type].plural,
       count: counts?.[type],
@@ -61,7 +72,7 @@ export default function TypeTabs({
             );
 
             return (
-              <li key={tab.label}>
+              <li key={tab.key ?? "all"}>
                 {onSelect ? (
                   <button
                     type="button"
@@ -73,7 +84,9 @@ export default function TypeTabs({
                   </button>
                 ) : (
                   <Link
-                    to={`${tab.key ? `/${tab.key}` : "/"}${q ? `?q=${encodeURIComponent(q)}` : ""}`}
+                    to={`${tab.key ? `/${tab.key}` : "/"}${
+                      q ? `?q=${encodeURIComponent(q)}` : ""
+                    }`}
                     aria-current={selected ? "page" : undefined}
                     className={className}
                   >

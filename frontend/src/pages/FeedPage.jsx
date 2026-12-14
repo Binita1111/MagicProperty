@@ -26,13 +26,10 @@ import NotFound from "./NotFound";
 
 const DESCRIPTIONS = {
   all: "Find property for sale, construction and home services, and verified professionals across Kathmandu, Lalitpur and Bhaktapur.",
-
   property:
     "Land, houses, apartments and commercial property for sale in Kathmandu, Lalitpur and Bhaktapur.",
-
   service:
     "Construction, legal, valuation, brokerage, repair and maintenance services with transparent prices in NPR.",
-
   professional:
     "Engineers, architects, masons, brokers, valuators and lawyers — ratings, experience and verification.",
 };
@@ -53,24 +50,55 @@ function FeedView({ type, embedded }) {
   const [params, setParams] = useSearchParams();
 
   const { version, toast, openCreate } = useUI();
-  const { user, canPostProperty } = useAuth();
+
+  const {
+    user,
+    canPostProperty,
+    canPostService,
+  } = useAuth();
 
   const navigate = useNavigate();
   const location = useLocation();
 
-  // On the homepage, category selection is stored in the URL.
-  // On individual feed pages, the route determines the category.
+  const isBuyer = user?.role === "buyer";
+  const isSeller = user?.role === "seller";
+  const isProfessional = user?.role === "provider";
+  const isAdmin = user?.role === "admin";
+
+  // Role-specific marketplace categories.
+  const allowedTypes = useMemo(() => {
+    if (isSeller) return ["property"];
+
+    if (isProfessional) return ["service", "professional"];
+
+    return ["property", "service", "professional"];
+  }, [isSeller, isProfessional]);
+
   const queryType = params.get("type");
 
-  const activeType = embedded
+  let activeType = embedded
     ? isFeedType(queryType)
       ? queryType
       : null
     : type;
 
+  // Restrict the selected category for logged-in accounts.
+  if (user && activeType && !allowedTypes.includes(activeType)) {
+    activeType = allowedTypes[0];
+  }
+
+  // A seller should always see properties.
+  if (isSeller && !activeType) {
+    activeType = "property";
+  }
+
+  // A professional should start with services.
+  if (isProfessional && !activeType) {
+    activeType = "service";
+  }
+
   const q = (params.get("q") ?? "").trim();
 
-  // Existing backend filters.
   const filters = useMemo(
     () => filtersFromParams(activeType, params),
     [activeType, params],
@@ -80,7 +108,6 @@ function FeedView({ type, embedded }) {
 
   const key = `${activeType ?? "all"}|${q}|${filterKey}|${version}`;
 
-  // SEO
   useSeo({
     title: activeType
       ? `${TYPE_META[activeType].plural} in Kathmandu Valley`
@@ -93,7 +120,6 @@ function FeedView({ type, embedded }) {
     robots: q || filterKey !== "{}" ? "noindex, follow" : undefined,
   });
 
-  // Fetch actual feed data from the existing Django API.
   const feed = useAsync(
     () =>
       getFeed({
@@ -108,20 +134,17 @@ function FeedView({ type, embedded }) {
     [key],
   );
 
-  // Existing marketplace category counts.
   const counts = useAsync(
     () => getCounts(q),
     [q, version],
   );
 
-  // Prevent displaying old results while new filters load.
   const page = feed.data?.key === key ? feed.data : null;
 
   const heading = activeType
     ? TYPE_META[activeType].plural
     : "Everything real estate";
 
-  // BUY PROPERTY
   function startBuying() {
     if (!user) {
       navigate("/login", {
@@ -136,7 +159,6 @@ function FeedView({ type, embedded }) {
     navigate("/property");
   }
 
-  // SELL PROPERTY
   function startSelling() {
     if (!user) {
       navigate("/register", {
@@ -154,13 +176,15 @@ function FeedView({ type, embedded }) {
       return;
     }
 
-    toast(
-      "Property listing creation is available to seller accounts. Please sign in with a seller account.",
-    );
+    toast("Property listing creation is available to seller accounts.");
   }
 
-  // CHANGE CATEGORY
   function selectType(nextType) {
+    // Prevent access to categories outside the account's role.
+    if (user && nextType && !allowedTypes.includes(nextType)) {
+      return;
+    }
+
     if (!embedded) {
       const search = q
         ? `?q=${encodeURIComponent(q)}`
@@ -186,7 +210,6 @@ function FeedView({ type, embedded }) {
     });
   }
 
-  // SEARCH MARKETPLACE
   function searchFeed(value) {
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -202,7 +225,6 @@ function FeedView({ type, embedded }) {
     });
   }
 
-  // APPLY CATEGORY FILTERS
   function applyFilters(nextFilters) {
     const next = new URLSearchParams();
 
@@ -210,7 +232,7 @@ function FeedView({ type, embedded }) {
       next.set("q", q);
     }
 
-    if (embedded && activeType) {
+    if (activeType) {
       next.set("type", activeType);
     }
 
@@ -230,18 +252,14 @@ function FeedView({ type, embedded }) {
     >
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_250px] lg:gap-7 lg:px-6">
 
-        {/* MAIN FEED */}
         <main className="min-w-0 space-y-5">
 
           <h1 className="sr-only">
             {heading} in Kathmandu Valley — MagicProperty
           </h1>
 
-          {/* BUY / SELL SECTION
-              Shown on standalone feed pages.
-              On the homepage, these actions are in LandingPage's introduction.
-          */}
-          {!embedded && (
+          {/* Buy / sell introduction for visitors and buyers only */}
+          {!embedded && (!user || isBuyer) && (
             <section
               className="flex flex-col gap-5 border-b border-[#e3e9e3] pb-6 sm:flex-row sm:items-center sm:justify-between"
               aria-label="Buy or sell property"
@@ -281,19 +299,20 @@ function FeedView({ type, embedded }) {
             </section>
           )}
 
-          {/* CATEGORY NAVIGATION + SEARCH */}
+          {/* Role-specific categories */}
           <TypeTabs
             active={activeType}
             counts={counts.data}
             q={q}
             onSelect={selectType}
             onSearch={searchFeed}
+            allowedTypes={user ? allowedTypes : undefined}
           />
 
-          {/* EXISTING CREATE LISTING COMPOSER */}
+          {/* Existing composer */}
           <Composer />
 
-          {/* CATEGORY FILTERS */}
+          {/* Filters */}
           {activeType && (
             <FilterBar
               type={activeType}
@@ -302,21 +321,18 @@ function FeedView({ type, embedded }) {
             />
           )}
 
-          {/* SEARCH RESULT INFORMATION */}
           {q && page && (
             <p className="px-1 text-sm text-muted">
               <span className="font-semibold text-ink">
                 {page.count}
               </span>{" "}
               result{page.count === 1 ? "" : "s"} for “{q}”
-
               {activeType
                 ? ` in ${TYPE_META[activeType].plural}`
                 : ""}
             </p>
           )}
 
-          {/* ERROR STATE */}
           {feed.error && !feed.loading && !page && (
             <div
               role="alert"
@@ -334,7 +350,6 @@ function FeedView({ type, embedded }) {
             </div>
           )}
 
-          {/* FEED CARDS */}
           {page ? (
             <Feed
               key={key}
@@ -353,7 +368,6 @@ function FeedView({ type, embedded }) {
           )}
         </main>
 
-        {/* AT A GLANCE SIDEBAR */}
         <aside className="hidden lg:sticky lg:top-24 lg:block lg:h-fit">
           <AtAGlance totals={counts.data} />
         </aside>

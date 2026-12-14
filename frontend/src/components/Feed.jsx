@@ -25,12 +25,14 @@ export default function Feed({ initial, type, q, filters }) {
       });
 
       setItems((current) => {
-        const seen = new Set(current.map((item) => `${item.type}-${item.id}`));
+        const seen = new Set(
+          current.map((item) => `${item.type}-${item.id}`)
+        );
 
         return [
           ...current,
           ...page.results.filter(
-            (item) => !seen.has(`${item.type}-${item.id}`),
+            (item) => !seen.has(`${item.type}-${item.id}`)
           ),
         ];
       });
@@ -52,8 +54,8 @@ export default function Feed({ initial, type, q, filters }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 xl:gap-6">
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((card) => (
           <FeedCard key={`${card.type}-${card.id}`} card={card} />
         ))}

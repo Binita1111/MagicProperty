@@ -70,15 +70,6 @@ export default function GrowAssetsPage() {
           <Link className="mp-button mp-button-green" to="/roadmap">
             Explore our roadmap <span>↗</span>
           </Link>
-
-          <Link className="mp-grow-secondary" to="/#explore">
-            Explore the marketplace →
-          </Link>
-        </div>
-
-        <div className="mp-grow-highlight">
-          <span>THE JOURNEY</span>
-          <strong>Learn → Plan → Acquire → Manage → Grow</strong>
         </div>
       </section>
 
@@ -116,31 +107,6 @@ export default function GrowAssetsPage() {
             </article>
           ))}
         </div>
-      </section>
-
-      {/* Roadmap */}
-      <section className="mp-grow-roadmap">
-        <div>
-          <span className="mp-eyebrow mp-eyebrow-dark">
-            WHAT COMES NEXT
-          </span>
-
-          <h2>
-            Be part of what
-            <br />
-            <em>MagicProperty becomes.</em>
-          </h2>
-
-          <p>
-            MagicProperty is growing beyond a property marketplace. Explore
-            the roadmap to see the features, resources and opportunities
-            planned for the platform.
-          </p>
-        </div>
-
-        <Link className="mp-button mp-button-green" to="/roadmap">
-          View the roadmap <span>↗</span>
-        </Link>
       </section>
 
       {/* Community */}

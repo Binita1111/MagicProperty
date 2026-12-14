@@ -1,16 +1,32 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import * as api from "../lib/api";
 
 /**
- * Who is logged in. `user` is the /auth/me/ payload (role: buyer | seller | provider | admin),
- * `provider` is that user's professional profile (providers only), `unread` the notification badge.
+ * Authentication state.
+ *
+ * user     = /auth/me/ response
+ * provider = professional profile
+ * unread   = unread notification count
  */
+
 const Ctx = createContext(null);
 
 export function useAuth() {
-  const v = useContext(Ctx);
-  if (!v) throw new Error("useAuth must be used inside <AuthProvider>");
-  return v;
+  const value = useContext(Ctx);
+
+  if (!value) {
+    throw new Error("useAuth must be used inside <AuthProvider>");
+  }
+
+  return value;
 }
 
 export default function AuthProvider({ children }) {
@@ -19,53 +35,159 @@ export default function AuthProvider({ children }) {
   const [unread, setUnread] = useState(0);
   const [booting, setBooting] = useState(api.hasSession());
 
-  const loadProvider = useCallback(async (u) => {
-    if (u && (u.role === "provider" || u.role === "admin")) {
-      try { setProvider(await api.myProvider()); } catch { setProvider(null); }
-    } else setProvider(null);
+  // Load professional profile for provider/admin accounts.
+  const loadProvider = useCallback(async (currentUser) => {
+    if (
+      currentUser?.role !== "provider" &&
+      currentUser?.role !== "admin"
+    ) {
+      setProvider(null);
+      return null;
+    }
+
+    try {
+      const profile = await api.myProvider();
+      setProvider(profile);
+      return profile;
+    } catch {
+      setProvider(null);
+      return null;
+    }
   }, []);
 
+  // Refresh notification count.
   const refreshUnread = useCallback(async () => {
     if (!api.hasSession()) return;
-    try { setUnread(await api.getUnreadCount()); } catch { /* ignore */ }
+
+    try {
+      setUnread(await api.getUnreadCount());
+    } catch {
+      // Ignore notification errors.
+    }
   }, []);
 
+  // Load logged-in user and related data.
   const signIn = useCallback(async () => {
-    const u = await api.getMe();
-    setUser(u);
-    await loadProvider(u);
-    api.getUnreadCount().then(setUnread).catch(() => {});
-    return u;
+    const currentUser = await api.getMe();
+
+    setUser(currentUser);
+
+    await loadProvider(currentUser);
+
+    api.getUnreadCount()
+      .then(setUnread)
+      .catch(() => {});
+
+    return currentUser;
   }, [loadProvider]);
 
-  // restore a saved session on page load
+  // Restore saved session on page load.
   useEffect(() => {
-    if (!api.hasSession()) return;
-    signIn().catch(() => api.clearTokens()).finally(() => setBooting(false));
+    if (!api.hasSession()) {
+      setBooting(false);
+      return;
+    }
+
+    signIn()
+      .catch(() => {
+        api.clearTokens();
+        setUser(null);
+        setProvider(null);
+        setUnread(0);
+      })
+      .finally(() => setBooting(false));
   }, [signIn]);
 
-  // refresh token expired / revoked → drop to logged-out state
-  useEffect(() => api.onSessionLost(() => { setUser(null); setProvider(null); setUnread(0); }), []);
+  // Handle expired or revoked sessions.
+  useEffect(() => {
+    return api.onSessionLost(() => {
+      setUser(null);
+      setProvider(null);
+      setUnread(0);
+      setBooting(false);
+    });
+  }, []);
 
-  // keep the bell badge fresh
+  // Keep notification badge updated.
   useEffect(() => {
     if (!user) return;
-    const t = setInterval(refreshUnread, 60_000);
-    return () => clearInterval(t);
+
+    const timer = setInterval(refreshUnread, 60_000);
+
+    return () => clearInterval(timer);
   }, [user, refreshUnread]);
 
-  const value = useMemo(() => ({
-    user, provider, unread, booting,
-    isAdmin: user?.role === "admin",
-    canPostProperty: user?.role === "seller" || user?.role === "admin",
-    canPostService: user?.role === "provider" || user?.role === "admin",
-    async login(email, password) { await api.login(email, password); return signIn(); },
-    async register(data) { await api.register(data); await api.login(data.email, data.password); return signIn(); },
-    async logout() { await api.logout(); setUser(null); setProvider(null); setUnread(0); },
-    refreshUser: async () => setUser(await api.getMe()),
-    refreshProvider: () => loadProvider(user),
-    refreshUnread,
-  }), [user, provider, unread, booting, signIn, loadProvider, refreshUnread]);
+  // Refresh current user.
+  const refreshUser = useCallback(async () => {
+    const currentUser = await api.getMe();
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+    setUser(currentUser);
+    await loadProvider(currentUser);
+
+    return currentUser;
+  }, [loadProvider]);
+
+  // Refresh professional profile.
+  const refreshProvider = useCallback(async () => {
+    return loadProvider(user);
+  }, [loadProvider, user]);
+
+  const value = useMemo(() => ({
+    user,
+    provider,
+    unread,
+    booting,
+
+    // Account roles.
+    isAdmin: user?.role === "admin",
+
+    // Creation permissions.
+    canPostProperty:
+      user?.role === "seller" ||
+      user?.role === "admin",
+
+    canPostService:
+      user?.role === "provider" ||
+      user?.role === "admin",
+
+    // Authentication actions.
+    async login(email, password) {
+      await api.login(email, password);
+      return signIn();
+    },
+
+    async register(data) {
+      await api.register(data);
+      await api.login(data.email, data.password);
+      return signIn();
+    },
+
+    async logout() {
+      await api.logout();
+
+      setUser(null);
+      setProvider(null);
+      setUnread(0);
+    },
+
+    // Refresh actions.
+    refreshUser,
+    refreshProvider,
+    refreshUnread,
+  }), [
+    user,
+    provider,
+    unread,
+    booting,
+    signIn,
+    refreshUser,
+    refreshProvider,
+    refreshUnread,
+  ]);
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+    </Ctx.Provider>
+  );
 }
