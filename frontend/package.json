@@ -12,6 +12,7 @@
     "test:e2e": "node tests/e2e-browser.mjs"
   },
   "dependencies": {
+    "lucide-react": "^1.93.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0"

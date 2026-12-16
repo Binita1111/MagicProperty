@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useAuth } from "../components/AuthProvider";
 import {
   InquiryForm,
@@ -115,16 +116,10 @@ function jsonLd(c) {
 }
 
 export default function DetailPage() {
-  // IMPORTANT: App.jsx uses :code, so read code here.
   const { type, code } = useParams();
 
-  if (!isFeedType(type)) {
-    return <NotFound />;
-  }
-
-  if (!code || !/^\d+$/.test(code)) {
-    return <NotFound />;
-  }
+  if (!isFeedType(type)) return <NotFound />;
+  if (!code || !/^\d+$/.test(code)) return <NotFound />;
 
   return (
     <DetailView
@@ -223,10 +218,7 @@ function DetailView({ type, code }) {
             .filter((item) => String(item.id) !== String(card.id))
             .slice(0, 4);
         } catch (error) {
-          console.error(
-            "Could not load related listings:",
-            error,
-          );
+          console.error("Could not load related listings:", error);
         }
 
         if (!alive) return;
@@ -246,8 +238,7 @@ function DetailView({ type, code }) {
           loading: false,
           card: null,
           more: [],
-          error:
-            error.message || "Could not load this listing.",
+          error: error.message || "Could not load this listing.",
         });
       }
     }
@@ -264,31 +255,26 @@ function DetailView({ type, code }) {
   }
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <main className="min-w-0 space-y-4">
-        <nav
-          aria-label="Breadcrumb"
-          className="text-sm text-muted"
-        >
-          <ol className="flex flex-wrap items-center gap-1.5">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+      {/* Top navigation */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Breadcrumb" className="text-sm text-muted">
+          <ol className="flex flex-wrap items-center gap-2">
             <li>
               <Link to="/" className="hover:text-brand">
                 Home
               </Link>
             </li>
 
-            <li aria-hidden="true">›</li>
+            <li aria-hidden="true">/</li>
 
             <li>
-              <Link
-                to={`/${type}`}
-                className="hover:text-brand"
-              >
+              <Link to={`/${type}`} className="hover:text-brand">
                 {meta.plural}
               </Link>
             </li>
 
-            <li aria-hidden="true">›</li>
+            <li aria-hidden="true">/</li>
 
             <li className="font-mono font-semibold text-ink">
               {c?.code ?? `#${code}`}
@@ -296,54 +282,71 @@ function DetailView({ type, code }) {
           </ol>
         </nav>
 
-        {state.error && (
-          <p
-            role="alert"
-            className="card p-6 text-center text-sm text-red-700"
-          >
-            {state.error}
-          </p>
-        )}
-
-        {state.loading ? (
-          <SkeletonCard />
-        ) : (
-          c && <FeedCard card={c} detailed />
-        )}
-
-        {c && <Actions c={c} user={user} />}
-      </main>
-
-      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        <h2 className="px-1 text-sm font-extrabold uppercase tracking-wider text-muted">
-          More {meta.plural.toLowerCase()}
-        </h2>
-
-        {state.more.map((m) => (
-          <Link
-            key={`${m.type}-${m.id}`}
-            to={detailHref(m.type, m.id)}
-            className="card block p-3 hover:border-brand"
-          >
-            <p className="truncate text-sm font-bold">
-              {m.title}
-            </p>
-
-            <p className="text-xs text-muted">
-              <span className="font-mono">{m.code}</span>
-              {" · "}
-              {m.status}
-            </p>
-          </Link>
-        ))}
-
         <Link
           to={`/${type}`}
-          className="block px-1 text-sm font-semibold text-brand hover:underline"
+          className="inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-sm font-semibold text-brand transition hover:border-brand hover:bg-surface/70"
         >
-          See all {meta.plural.toLowerCase()} →
+          <ArrowLeft size={16} />
+          More {meta.plural}
         </Link>
-      </aside>
+      </div>
+
+      {/* Error message */}
+      {state.error && (
+        <p
+          role="alert"
+          className="card mb-5 p-6 text-center text-sm text-red-700"
+        >
+          {state.error}
+        </p>
+      )}
+
+      {/* Main listing */}
+      {state.loading ? (
+        <SkeletonCard />
+      ) : (
+        c && <FeedCard card={c} detailed />
+      )}
+
+      {/* Inquiry, service request and reviews */}
+      {c && (
+        <div className="mt-6 space-y-5">
+          <Actions c={c} user={user} />
+        </div>
+      )}
+
+      {/* Related listings */}
+      {c && state.more.length > 0 && (
+        <section className="mt-10">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-ink">
+                More {meta.plural}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Explore other available listings.
+              </p>
+            </div>
+
+            <Link
+              to={`/${type}`}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"
+            >
+              View all
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {state.more.map((item) => (
+              <FeedCard
+                key={`${item.type}-${item.id}`}
+                card={item}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -355,12 +358,13 @@ function Actions({ c, user }) {
     return (
       <>
         <section className="card space-y-3 p-5">
-          <h2 className="font-extrabold">Interested?</h2>
+          <h2 className="text-lg font-bold text-ink">
+            Interested in this property?
+          </h2>
 
           {mine ? (
             <p className="text-sm text-muted">
-              This is your listing. Manage it and reply to
-              inquiries from your{" "}
+              This is your listing. Manage it and reply to inquiries from your{" "}
               <Link
                 to="/dashboard"
                 className="font-semibold text-brand hover:underline"
@@ -392,7 +396,7 @@ function Actions({ c, user }) {
 
     return (
       <section className="card space-y-3 p-5">
-        <h2 className="font-extrabold">
+        <h2 className="text-lg font-bold text-ink">
           Request this service
         </h2>
 
@@ -420,39 +424,39 @@ function Actions({ c, user }) {
   return (
     <>
       <section className="card p-5">
-        <h2 className="font-extrabold">Services offered</h2>
+        <h2 className="font-bold text-ink">Services offered</h2>
 
-        {c.listings.length === 0 ? (
+        {!c.listings?.length ? (
           <p className="mt-2 text-sm text-muted">
             No services listed yet.
           </p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
             {c.listings
-              .filter((l) => l.status === "active")
-              .map((l) => (
+              .filter((listing) => listing.status === "active")
+              .map((listing) => (
                 <li
-                  key={l.id}
+                  key={listing.id}
                   className="flex items-center justify-between gap-3 py-2.5 text-sm"
                 >
                   <span>
                     <Link
-                      to={detailHref("service", l.id)}
+                      to={detailHref("service", listing.id)}
                       className="font-semibold hover:text-brand"
                     >
-                      {l.title}
+                      {listing.title}
                     </Link>
 
                     <span className="text-muted">
                       {" · "}
-                      {l.price != null
-                        ? `from ${money(l.price)}`
+                      {listing.price != null
+                        ? `from ${money(listing.price)}`
                         : "price on request"}
                     </span>
                   </span>
 
                   <Link
-                    to={detailHref("service", l.id)}
+                    to={detailHref("service", listing.id)}
                     className="btn btn-ghost !py-1"
                   >
                     Request →
